@@ -1,0 +1,58 @@
+{
+  "name": "rest_de_info_2026_04_empty_live",
+  "function": "holidays",
+  "description": "2026년 4월 실제 응답: 공휴일 없는 달, items 빈 문자열과 명시적 totalCount 0",
+  "input": {
+    "sol_year": 2026,
+    "sol_month": 4,
+    "num_of_rows": 50,
+    "response_format": "json"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo",
+    "query": {
+      "_type": "json",
+      "solYear": "2026",
+      "solMonth": "04",
+      "pageNo": 1,
+      "numOfRows": 50
+    },
+    "service_name": "SpcdeInfoService",
+    "endpoint": "getRestDeInfo"
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "items": "",
+      "numOfRows": 50,
+      "pageNo": 1,
+      "totalCount": 0
+    }
+  },
+  "parsed": {},
+  "processed": {
+    "items": [],
+    "page_no": 1,
+    "num_of_rows": 50,
+    "total_count": 0
+  },
+  "assertion": {
+    "mode": "snapshot",
+    "exclude_fields": [
+      "fetched_at",
+      "request_id",
+      "updated_at",
+      "collected_at"
+    ],
+    "required_fields": []
+  },
+  "meta": {
+    "created_at": "2026-12-02T20:17:03.527550+09:00",
+    "library_version": "0.1.0",
+    "source": "debug_ui"
+  }
+}

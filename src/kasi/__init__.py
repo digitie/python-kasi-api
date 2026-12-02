@@ -20,6 +20,7 @@ from .exceptions import (
 )
 from .models import (
     AstroEvent,
+    Holiday,
     KasiCallContext,
     LunarSolarDate,
     MoonPhase,
@@ -39,6 +40,7 @@ __all__ = [
     "AsyncTokenBucket",
     "AstroEvent",
     "DebugRun",
+    "Holiday",
     "KasiAuthError",
     "KasiCallContext",
     "KasiClient",

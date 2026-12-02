@@ -16,6 +16,7 @@ API wire 값에 가까운 문자열·숫자 값으로 받습니다.
 | 표면 | 진입점 | 설명 |
 |---|---|---|
 | 비동기 클라이언트 | `KasiClient` | 특일/음양력/출몰시각/태양고도/월령/천문현상 API를 await로 호출, async context manager 지원 |
+| 월 단위 공휴일(엄격) | `KasiClient.holiday_month()` → `tuple[Holiday, ...]` | 한 달 `getRestDeInfo`를 끝까지 받아 완전성·행 형식을 검증, 어긋나면 `KasiParseError` |
 | API 카탈로그 | `api_catalog()`, `api_catalog_rows()` | 함수별 데이터셋명, data.go.kr 활용신청 링크, 파라미터 metadata 조회 |
 | 디버그 실행과 fixture | `KasiClient.debug_*()`, `save_fixture()` | 요청/응답/파싱 결과를 캡처하고 JSON fixture로 저장·재생 검증 |
 | 디버그 웹 UI (optional) | `examples/streamlit_debug_ui.py` (`pip install -e ".[debug-ui]"`) | Streamlit 기반 API 탐색기, 라이브러리 본체와 분리된 별도 실행 진입점 |
@@ -89,6 +90,28 @@ page.context.request_params  # 인증 파라미터는 제거됨
 실시간 조회와 fixture replay에 같은 규칙을 적용한다. 한 달의 공휴일을 전부 받았다고
 판단하려면 소비자가 `total_count is not None`과 실제 누적 항목 수의 일치를 확인해야 한다.
 미확인 총건수·누락된 페이지를 공휴일 없는 달로 해석하지 않는다.
+
+한 달의 공휴일을 "이것이 전부"라고 믿고 써야 한다면(평일/휴일 판정, 운행 달력 등)
+`holiday_month()`를 쓴다. 이 helper가 위 완전성 확인을 대신하고 행도 엄격하게 검증한다.
+
+```python
+async with KasiClient.from_env() as client:
+    may = await client.holiday_month(sol_year=2026, sol_month=5)
+
+for day in may:  # tuple[Holiday, ...]
+    print(day.solar_date, day.name, day.is_holiday)  # datetime.date, str, bool
+```
+
+- 모든 페이지를 받아 누적 행 수가 `totalCount`와 정확히 같을 때만 반환한다. 공휴일 없는
+  달은 명시적 `totalCount 0`일 때만 `()`이다.
+- 총건수 누락·비정수, 페이지 사이 총건수 변화, 응답 `pageNo`와 요청 불일치, 행 수 부족은
+  `KasiParseError(failure_kind="incomplete")`.
+- `items.item`에 객체가 아닌 항목, 빈/잘못된 `dateName`·`isHoliday`(`Y`/`N`만)·`locdate`
+  (8자리 ASCII 숫자, 실재 날짜, 요청 연월 안)는 `KasiParseError(failure_kind="parse")`.
+  잘못된 행을 조용히 버리지 않는다.
+- JSON(`locdate`가 숫자)과 XML(문자열) 응답이 같은 결과를 낸다. `isHoliday == "N"` 행도
+  포함하므로 공휴일만 필요하면 소비자가 거른다. 인증·한도·서버 오류는 `holidays()`와 같은
+  예외로 전파된다.
 
 아래 예제는 async 함수 안에서 실행합니다. 공개 조회·디버그는 await, 페이지 순회는
 async for, 종료는 `await client.aclose()`를 사용합니다. 공통 버킷의 기본 `max_rps`는 5이며

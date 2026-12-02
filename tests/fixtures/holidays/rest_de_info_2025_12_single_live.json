@@ -1,0 +1,81 @@
+{
+  "name": "rest_de_info_2025_12_single_live",
+  "function": "holidays",
+  "description": "2025년 12월 실제 응답: item이 객체 하나인 단일 건(기독탄신일)",
+  "input": {
+    "sol_year": 2025,
+    "sol_month": 12,
+    "num_of_rows": 50,
+    "response_format": "json"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo",
+    "query": {
+      "_type": "json",
+      "solYear": "2025",
+      "solMonth": "12",
+      "pageNo": 1,
+      "numOfRows": 50
+    },
+    "service_name": "SpcdeInfoService",
+    "endpoint": "getRestDeInfo"
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "content-type": "application/json"
+    },
+    "body": {
+      "items": {
+        "item": {
+          "dateKind": "01",
+          "dateName": "기독탄신일",
+          "isHoliday": "Y",
+          "locdate": 20251225,
+          "seq": 1
+        }
+      },
+      "numOfRows": 50,
+      "pageNo": 1,
+      "totalCount": 1
+    }
+  },
+  "parsed": {},
+  "processed": {
+    "items": [
+      {
+        "locdate": "20251225",
+        "seq": 1,
+        "date_kind": "01",
+        "is_holiday": true,
+        "date_name": "기독탄신일",
+        "raw": {
+          "dateKind": "01",
+          "dateName": "기독탄신일",
+          "isHoliday": "Y",
+          "locdate": 20251225,
+          "seq": 1
+        }
+      }
+    ],
+    "page_no": 1,
+    "num_of_rows": 50,
+    "total_count": 1
+  },
+  "assertion": {
+    "mode": "snapshot",
+    "exclude_fields": [
+      "fetched_at",
+      "request_id",
+      "updated_at",
+      "collected_at"
+    ],
+    "required_fields": []
+  },
+  "meta": {
+    "created_at": "2026-12-02T20:17:03.442858+09:00",
+    "library_version": "0.1.0",
+    "source": "debug_ui"
+  }
+}

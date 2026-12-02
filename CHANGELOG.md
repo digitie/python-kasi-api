@@ -18,6 +18,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- `KasiClient.holiday_month()`와 `Holiday` 모델. `getRestDeInfo` 한 달을 모든 페이지까지
+  받아 누적 행 수가 `totalCount`와 같을 때만 `tuple[Holiday, ...]`(`solar_date: date`,
+  `name`, `is_holiday`)를 반환한다. 총건수 미확인·불일치·페이지 이상은
+  `KasiParseError(failure_kind="incomplete")`, 비었거나 형식이 어긋난 행·요청 연월 밖
+  날짜·객체가 아닌 항목은 `KasiParseError(failure_kind="parse")`로 실패해 빈 달이나 일부
+  행으로 오인되지 않는다. kor-travel-transport가 자체 파서로 하던 검증을 옮긴 것이다.
+- 2026-12-02 실제 `getRestDeInfo` 응답 원문(JSON/XML, 공휴일 0·1·다건 달, 페이지 분할,
+  미등록 키 403)을 `tests/recorded/rest_de_info/`에, 그중 4건을 replay fixture로 추가했다.
+
 ### Fixed
 
 - 공휴일 등의 총건수에 정수만 허용하고 누락·불명확한 응답은 `None`으로 유지한다.

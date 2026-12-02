@@ -35,6 +35,7 @@ from .debug import DebugRun, build_debug_run
 from .exceptions import KasiParseError, KasiSchemaDriftWarning
 from .models import (
     AstroEvent,
+    Holiday,
     KasiCallContext,
     LunarSolarDate,
     MoonPhase,
@@ -46,6 +47,7 @@ from .models import (
     WeekInfo,
     astro_event_from_row,
     collected_now,
+    holiday_from_row,
     lunar_solar_from_row,
     moon_phase_from_row,
     rise_set_from_row,
@@ -233,6 +235,9 @@ class KasiClient:
 
     async def holidays(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
         return await self.special_days.holidays(*args, **kwargs)
+
+    async def holiday_month(self, *args: Any, **kwargs: Any) -> tuple[Holiday, ...]:
+        return await self.special_days.holiday_month(*args, **kwargs)
 
     async def national_holidays(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
         return await self.special_days.national_holidays(*args, **kwargs)
@@ -510,6 +515,76 @@ class SpecialDaysNamespace:
 
     async def holidays(self, **kwargs: Any) -> Page[SpecialDay]:
         return await self._special_day("getRestDeInfo", **kwargs)
+
+    async def holiday_month(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int,
+        num_of_rows: int = 50,
+        response_format: str | None = None,
+    ) -> tuple[Holiday, ...]:
+        """한 달의 `getRestDeInfo` 공휴일을 빠짐없이 받아 엄격 검증한 결과를 반환합니다.
+
+        `holidays()`는 한 페이지를 관대하게 정규화하지만, 이 메서드는 "이 달의 공휴일은
+        정확히 이것뿐"이라고 단정해도 되는 결과만 돌려줍니다. 다음 경우 `KasiParseError`를
+        던지며 빈 달로 해석하지 않습니다.
+
+        - `failure_kind="incomplete"`: `totalCount`가 없거나 정수가 아님, 페이지 사이에
+          `totalCount`가 달라짐, 응답 `pageNo`가 요청과 다름, 누적 행 수가 `totalCount`와 다름
+        - `failure_kind="parse"`: `items.item`에 객체가 아닌 항목이 섞임, 행의 `locdate`/
+          `dateName`/`isHoliday`가 비었거나 형식이 어긋남, 요청 연월 밖의 날짜
+
+        인증·한도·서버 오류는 `holidays()`와 같은 예외(`KasiAuthError` 등)로 전파됩니다.
+        `isHoliday == "N"` 행도 그대로 포함하므로 필요하면 소비자가 거릅니다.
+        """
+
+        year = to_year(sol_year, field="sol_year")
+        month = to_month(sol_month, field="sol_month")
+        if month is None:
+            raise ValueError("sol_month must be MM")
+        holidays: list[Holiday] = []
+        expected: int | None = None
+        page_no = 1
+        while expected is None or len(holidays) < expected:
+            params: dict[str, Any] = {"solYear": year, "solMonth": month}
+            params.update(_page_params(page_no=page_no, num_of_rows=num_of_rows))
+            page: Page[RawRecord] = await self._client._get_page(
+                SPCDE_SERVICE,
+                "getRestDeInfo",
+                params,
+                lambda row: row,
+                response_format=response_format,
+            )
+            if page.total_count is None:
+                raise _holiday_month_error("totalCount is missing or not an integer", page)
+            if expected is None:
+                expected = page.total_count
+            elif page.total_count != expected:
+                raise _holiday_month_error(
+                    f"totalCount changed between pages ({expected} -> {page.total_count})",
+                    page,
+                )
+            body_page_no = page.raw.get("pageNo")
+            if body_page_no is not None and to_int_or_none(body_page_no) != page_no:
+                raise _holiday_month_error(
+                    f"response pageNo {body_page_no!r} != requested {page_no}", page
+                )
+            # 객체가 아닌 item·키가 통째로 빠진 행은 `_get_page`(`_extract_items`·schema-drift
+            # 검사)가 이미 KasiParseError로 막는다.
+            if not page.items:
+                break
+            for row in page.items:
+                try:
+                    holidays.append(holiday_from_row(row, sol_year=year, sol_month=month))
+                except ValueError as exc:
+                    raise _holiday_month_error(str(exc), page, failure_kind="parse") from exc
+            page_no += 1
+        if len(holidays) != expected:
+            raise _holiday_month_error(
+                f"received {len(holidays)} rows but totalCount is {expected}", page
+            )
+        return tuple(holidays)
 
     async def national_holidays(self, **kwargs: Any) -> Page[SpecialDay]:
         return await self._special_day("getHoliDeInfo", **kwargs)
@@ -885,6 +960,22 @@ def _parse_rows(
         logger.warning(message)
         warnings.warn(message, KasiSchemaDriftWarning, stacklevel=4)
     return tuple(parsed)
+
+
+def _holiday_month_error(
+    message: str,
+    page: Page[RawRecord],
+    *,
+    failure_kind: str = "incomplete",
+) -> KasiParseError:
+    return KasiParseError(
+        f"getRestDeInfo: {message}",
+        service_name=SPCDE_SERVICE,
+        endpoint="getRestDeInfo",
+        failure_kind=failure_kind,
+        response=page.raw,
+        params=dict(page.context.request_params),
+    )
 
 
 def _text_or_none(value: Any) -> str | None:
