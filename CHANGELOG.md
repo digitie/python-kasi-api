@@ -29,6 +29,12 @@
 - 2026-12-02 실제 `getRestDeInfo` 응답 원문(JSON/XML, 공휴일 0·1·다건 달, 페이지 분할,
   미등록 키 403)을 `tests/recorded/rest_de_info/`에, 그중 4건을 replay fixture로 추가했다.
 
+### Changed
+
+- 특일 공통 파서(`SpecialDay.is_holiday`, `holidays()`·replay 포함)가 `isHoliday`의 `Y`/`N`(대소문자·공백
+  무시) 밖의 값(`"unknown"`, `True`, `1` 등)을 `None`으로 뭉개지 않고 `ValueError`(→ `KasiParseError`)로
+  실패한다. 값이 없거나 빈 문자열이면 지금처럼 `None`이다.
+
 ### Fixed
 
 - 공휴일 등의 총건수에 정수만 허용하고 누락·불명확한 응답은 `None`으로 유지한다.

@@ -62,15 +62,24 @@ def to_float_or_none(value: Any) -> float | None:
 
 
 def to_bool_yn(value: Any) -> bool | None:
-    text = strip_or_none(value)
-    if text is None:
+    """`Y`/`N`(대소문자·앞뒤 공백 무시)을 bool로 바꾼다.
+
+    값이 없거나 빈 문자열이면 정상 결측으로 `None`이다. 그 밖의 값(`"unknown"`, `True`,
+    `1` 등)은 원천 형식이 바뀐 것이므로 `None`으로 뭉개지 않고 `ValueError`를 던진다.
+    """
+
+    if value is None:
         return None
-    upper = text.upper()
+    if not isinstance(value, str):
+        raise ValueError(f"expected 'Y' or 'N' (got {value!r})")
+    upper = value.strip().upper()
+    if not upper:
+        return None
     if upper == "Y":
         return True
     if upper == "N":
         return False
-    return None
+    raise ValueError(f"expected 'Y' or 'N' (got {value!r})")
 
 
 def without_none(params: Mapping[str, Any]) -> dict[str, Any]:

@@ -271,15 +271,14 @@ def holiday_from_row(row: RawRecord, *, sol_year: str, sol_month: str) -> Holida
     if not name:
         raise ValueError(f"dateName must be a non-empty string (got {raw_name!r})")
 
-    raw_flag = row.get("isHoliday")
-    flag = raw_flag.strip().upper() if isinstance(raw_flag, str) else ""
-    if flag not in {"Y", "N"}:
-        raise ValueError(f"isHoliday must be 'Y' or 'N' (got {raw_flag!r})")
+    is_holiday = to_bool_yn(row.get("isHoliday"))  # Y/N 밖의 값은 여기서 ValueError
+    if is_holiday is None:
+        raise ValueError("isHoliday must be 'Y' or 'N' (got an empty value)")
 
     return Holiday(
         solar_date=solar_date,
         name=name,
-        is_holiday=flag == "Y",
+        is_holiday=is_holiday,
         date_kind=_text(row.get("dateKind")),
         seq=to_int_or_none(row.get("seq")),
         raw=row,

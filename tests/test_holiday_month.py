@@ -243,9 +243,11 @@ async def test_non_object_item_entry_is_parse_error(total: int) -> None:
 
 
 async def test_non_holiday_rows_are_kept_and_flag_is_case_insensitive() -> None:
+    # 키는 모두 있되 dateKind/seq 값이 빈 행(정상 결측). 키 자체를 빼면 schema-drift 검사 대상이다.
+    blank = {"dateKind": "", "seq": ""}
     rows = [
-        {"dateName": "어린이날", "isHoliday": "y", "locdate": "20260505"},
-        {"dateName": "기념일", "isHoliday": "N", "locdate": "20260509"},
+        {**blank, "dateName": "어린이날", "isHoliday": "y", "locdate": "20260505"},
+        {**blank, "dateName": "기념일", "isHoliday": " N ", "locdate": "20260509"},
     ]
     client, _ = _client(_json(_payload({"item": rows}, 2)))
     async with client:
@@ -268,6 +270,32 @@ async def test_nodata_result_code_needs_explicit_zero_count() -> None:
         with pytest.raises(KasiParseError):
             await client.holiday_month(sol_year=2026, sol_month=4)
         assert await client.holiday_month(sol_year=2026, sol_month=4) == ()
+
+
+@pytest.mark.parametrize("flag", ["unknown", "YES", "1", True, 1])
+async def test_special_day_rejects_unknown_is_holiday_value(flag: Any) -> None:
+    # holidays()/replay 공통 파서도 Y/N 밖의 값을 None으로 뭉개지 않는다.
+    from kasi.models import special_day_from_row
+    from kasi.parser import parse_function_response
+
+    row = {**ROW, "isHoliday": flag}
+    with pytest.raises(ValueError, match="'Y' or 'N'"):
+        special_day_from_row(row)
+    with pytest.raises(KasiParseError):
+        parse_function_response("holidays", _payload({"item": row}, 1)["response"]["body"])
+    client, _ = _client(_json(_payload({"item": row}, 1)))
+    async with client:
+        with pytest.raises(KasiParseError):
+            await client.holidays(sol_year=2026, sol_month=9)
+
+
+@pytest.mark.parametrize("flag,expected", [("Y", True), ("n", False), (" Y ", True), ("", None)])
+async def test_special_day_keeps_y_n_and_empty_value(flag: str, expected: bool | None) -> None:
+    from kasi.models import special_day_from_row
+
+    assert special_day_from_row({**ROW, "isHoliday": flag}).is_holiday is expected
+    without_flag = {key: value for key, value in ROW.items() if key != "isHoliday"}
+    assert special_day_from_row(without_flag).is_holiday is None
 
 
 @pytest.mark.parametrize("month", [0, 13, "1a"])
