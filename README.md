@@ -104,8 +104,9 @@ for day in may:  # tuple[Holiday, ...]
 
 - 모든 페이지를 받아 누적 행 수가 `totalCount`와 정확히 같을 때만 반환한다. 공휴일 없는
   달은 명시적 `totalCount 0`일 때만 `()`이다.
-- 총건수 누락·비정수, 페이지 사이 총건수 변화, 응답 `pageNo`와 요청 불일치, 행 수 부족은
-  `KasiParseError(failure_kind="incomplete")`.
+- 총건수 누락·비정수, 페이지 사이 총건수 변화, 응답 `pageNo`와 요청 불일치(2페이지부터는
+  `pageNo` 누락도), 한 페이지가 `num_of_rows`보다 많은 행, `ceil(totalCount / num_of_rows)`
+  페이지까지 받고도 모자란 행 수는 `KasiParseError(failure_kind="incomplete")`.
 - `items.item`에 객체가 아닌 항목, 빈/잘못된 `dateName`·`isHoliday`(`Y`/`N`만)·`locdate`
   (8자리 ASCII 숫자, 실재 날짜, 요청 연월 안)는 `KasiParseError(failure_kind="parse")`.
   잘못된 행을 조용히 버리지 않는다.

@@ -21,8 +21,11 @@
 ### Added
 
 - `KasiClient.holiday_month()`와 `Holiday` 모델. `getRestDeInfo` 한 달을 모든 페이지까지
-  받아 누적 행 수가 `totalCount`와 같을 때만 `tuple[Holiday, ...]`(`solar_date: date`,
-  `name`, `is_holiday`)를 반환한다. 총건수 미확인·불일치·페이지 이상은
+  받아 누적 행 수가 `totalCount`와 같을 때만 `tuple[Holiday, ...]`를 반환한다. `Holiday`의
+  공개 필드: `solar_date: date`, `name: str`, `is_holiday: bool`, `date_kind: str | None`,
+  `seq: int | None`, `raw`(원천 행 mapping). 총건수 미확인·불일치, 페이지 사이 총건수 변화,
+  응답 `pageNo` 불일치·2페이지부터 누락, 한 페이지가 `num_of_rows`보다 많은 행,
+  `ceil(totalCount / num_of_rows)` 페이지를 넘어서야 할 만큼 모자란 행은
   `KasiParseError(failure_kind="incomplete")`, 비었거나 형식이 어긋난 행·요청 연월 밖
   날짜·객체가 아닌 항목은 `KasiParseError(failure_kind="parse")`로 실패해 빈 달이나 일부
   행으로 오인되지 않는다. kor-travel-transport가 자체 파서로 하던 검증을 옮긴 것이다.
@@ -31,16 +34,15 @@
 
 ### Changed
 
-- 특일 공통 파서(`SpecialDay.is_holiday`, `holidays()`·replay 포함)가 `isHoliday`의 `Y`/`N`(대소문자·공백
-  무시) 밖의 값(`"unknown"`, `True`, `1` 등)을 `None`으로 뭉개지 않고 `ValueError`(→ `KasiParseError`)로
-  실패한다. 값이 없거나 빈 문자열이면 지금처럼 `None`이다.
+- **동작 변경(breaking)**: 특일 공통 파서(`SpecialDay.is_holiday` — `holidays()`·
+  `national_holidays()` 등 특일 5종과 fixture replay 포함)가 `isHoliday`의 `Y`/`N`(대소문자·
+  공백 무시) 밖의 값(`"unknown"`, `True`, `1` 등)을 `None`으로 뭉개지 않고 `ValueError`
+  (→ `KasiParseError`)로 실패한다. 예전에 그런 행을 `is_holiday=None`으로 받던 소비자는
+  이제 그 페이지 전체가 예외다. 값이 없거나 빈 문자열이면 지금처럼 `None`이다.
+- 저장소 문서 구성을 다른 `python-*-api` 형제 저장소와 동일한 규격으로 정리했습니다
+  (README 구조, `AGENTS.md` 헤더, `docs/decisions.md` 도입, `LICENSE` 전문 추가).
 
 ### Fixed
 
 - 공휴일 등의 총건수에 정수만 허용하고 누락·불명확한 응답은 `None`으로 유지한다.
   fixture replay가 0이나 누락 총건수를 현재 행 수로 덮어쓰던 차이를 제거한다.
-
-### Changed
-
-- 저장소 문서 구성을 다른 `python-*-api` 형제 저장소와 동일한 규격으로 정리했습니다
-  (README 구조, `AGENTS.md` 헤더, `docs/decisions.md` 도입, `LICENSE` 전문 추가).

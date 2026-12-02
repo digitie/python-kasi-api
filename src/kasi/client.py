@@ -531,7 +531,9 @@ class SpecialDaysNamespace:
         던지며 빈 달로 해석하지 않습니다.
 
         - `failure_kind="incomplete"`: `totalCount`가 없거나 정수가 아님, 페이지 사이에
-          `totalCount`가 달라짐, 응답 `pageNo`가 요청과 다름, 누적 행 수가 `totalCount`와 다름
+          `totalCount`가 달라짐, 응답 `pageNo`가 요청과 다르거나 2페이지부터 없음, 한 페이지가
+          `num_of_rows`보다 많은 행을 줌, `ceil(totalCount / num_of_rows)` 페이지를 넘어서야
+          할 만큼 행이 모자람, 누적 행 수가 `totalCount`와 다름
         - `failure_kind="parse"`: `items.item`에 객체가 아닌 항목이 섞임, 행의 `locdate`/
           `dateName`/`isHoliday`가 비었거나 형식이 어긋남, 요청 연월 밖의 날짜
 
@@ -566,9 +568,17 @@ class SpecialDaysNamespace:
                     page,
                 )
             body_page_no = page.raw.get("pageNo")
+            if body_page_no is None and page_no >= 2:
+                # 2페이지부터는 서버가 pageNo를 무시했는지 확인할 근거가 있어야 한다.
+                raise _holiday_month_error(f"response has no pageNo for page {page_no}", page)
             if body_page_no is not None and to_int_or_none(body_page_no) != page_no:
                 raise _holiday_month_error(
                     f"response pageNo {body_page_no!r} != requested {page_no}", page
+                )
+            if len(page.items) > num_of_rows:
+                raise _holiday_month_error(
+                    f"page {page_no} returned {len(page.items)} rows (> numOfRows {num_of_rows})",
+                    page,
                 )
             # 객체가 아닌 item·키가 통째로 빠진 행은 `_get_page`(`_extract_items`·schema-drift
             # 검사)가 이미 KasiParseError로 막는다.
@@ -580,6 +590,13 @@ class SpecialDaysNamespace:
                 except ValueError as exc:
                     raise _holiday_month_error(str(exc), page, failure_kind="parse") from exc
             page_no += 1
+            if len(holidays) < expected and page_no > -(-expected // num_of_rows):
+                # 마지막 페이지까지 받고도 모자라다. 존재하지 않을 페이지는 요청하지 않는다.
+                raise _holiday_month_error(
+                    f"page {page_no} exceeds ceil(totalCount {expected} / numOfRows "
+                    f"{num_of_rows}) with only {len(holidays)} rows received",
+                    page,
+                )
         if len(holidays) != expected:
             raise _holiday_month_error(
                 f"received {len(holidays)} rows but totalCount is {expected}", page

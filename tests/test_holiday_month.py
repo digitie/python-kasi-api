@@ -207,6 +207,52 @@ async def test_server_ignoring_page_no_is_incomplete_not_duplicated() -> None:
     assert info.value.failure_kind == "incomplete"
 
 
+def _row(day: int) -> dict[str, Any]:
+    return {**ROW, "locdate": 20260900 + day}
+
+
+async def test_page_with_more_rows_than_requested_is_incomplete() -> None:
+    client, _ = _client(_json(_payload({"item": [_row(1), _row(2), _row(3)]}, 3)))
+    async with client:
+        with pytest.raises(KasiParseError, match="> numOfRows 2") as info:
+            await client.holiday_month(sol_year=2026, sol_month=9, num_of_rows=2)
+    assert info.value.failure_kind == "incomplete"
+
+
+async def test_short_pages_do_not_request_beyond_last_page() -> None:
+    # totalCount 3, numOfRows 2 → 마지막 페이지는 2.
+    # 두 페이지가 1행씩만 주면 3페이지를 부르지 않는다.
+    first = _payload({"item": _row(1)}, 3)
+    second = _payload({"item": _row(2)}, 3)
+    second["response"]["body"]["pageNo"] = 2
+    client, session = _client(_json(first), _json(second))
+    async with client:
+        with pytest.raises(KasiParseError, match="exceeds ceil") as info:
+            await client.holiday_month(sol_year=2026, sol_month=9, num_of_rows=2)
+    assert info.value.failure_kind == "incomplete"
+    assert [call["params"]["pageNo"] for call in session.calls] == [1, 2]
+
+
+async def test_later_page_without_page_no_is_incomplete() -> None:
+    first = _payload({"item": _row(1)}, 2)
+    second = _payload({"item": _row(2)}, 2)
+    second["response"]["body"].pop("pageNo")
+    client, _ = _client(_json(first), _json(second))
+    async with client:
+        with pytest.raises(KasiParseError, match="no pageNo for page 2") as info:
+            await client.holiday_month(sol_year=2026, sol_month=9, num_of_rows=1)
+    assert info.value.failure_kind == "incomplete"
+
+
+async def test_first_page_without_page_no_is_accepted() -> None:
+    only = _payload({"item": _row(1)}, 1)
+    only["response"]["body"].pop("pageNo")
+    client, _ = _client(_json(only))
+    async with client:
+        holidays = await client.holiday_month(sol_year=2026, sol_month=9)
+    assert [item.solar_date for item in holidays] == [date(2026, 9, 1)]
+
+
 @pytest.mark.parametrize(
     "row",
     [
