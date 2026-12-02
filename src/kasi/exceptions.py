@@ -69,3 +69,44 @@ class KasiParseError(KasiError):
 
 class KasiNoDataError(KasiError):
     """strict helper에서 데이터 없음 응답을 실패로 취급할 때 발생합니다."""
+
+
+class KasiSchemaDriftError(KasiParseError):
+    """원천이 보내던 필드가 응답의 모든 행에서 통째로 사라졌을 때 발생합니다(형식 변경).
+
+    값이 빈 것(``""``/null)은 정상 결측이고, 키 자체가 한 행에도 없을 때만 형식
+    변경으로 본다. 메시지·속성에는 키 이름만 담고 값은 담지 않는다(``response``도
+    비워 둔다). 재시도해도 같은 결과이므로 ``retryable=False``다.
+    """
+
+    def __init__(
+        self,
+        endpoint: str,
+        missing_fields: tuple[tuple[str, tuple[str, ...]], ...],
+        unexpected_keys: tuple[str, ...] = (),
+        *,
+        service_name: str | None = None,
+        unverified_fields: tuple[str, ...] = (),
+    ) -> None:
+        missing = ", ".join(
+            f"{field}({'|'.join(aliases)})" + ("[미검증]" if field in unverified_fields else "")
+            for field, aliases in missing_fields
+        )
+        message = f"KASI {endpoint} 응답 형식 변경 의심: 모든 행에 키 없음 — {missing}"
+        if unexpected_keys:
+            message += f"; 처음 보는 키: {', '.join(unexpected_keys)}"
+        super().__init__(
+            message,
+            service_name=service_name,
+            endpoint=endpoint,
+            failure_kind="parse",
+            retryable=False,
+        )
+        self.missing_fields = missing_fields
+        self.unexpected_keys = unexpected_keys
+        #: live 표본으로 확인하지 못한 필드(표가 틀렸을 수 있음). 이것만 사라지면 경고다.
+        self.unverified_fields = unverified_fields
+
+
+class KasiSchemaDriftWarning(UserWarning):
+    """``schema_drift="warn"``일 때 형식 변경을 예외 대신 경고로 알립니다."""

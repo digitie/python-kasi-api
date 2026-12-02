@@ -1,0 +1,335 @@
+{
+  "_note": "2026-12-02 live 읽기 전용 GET 표본(공개 역법·천문 자료). key_counts는 행마다 키가 나온 횟수, sample_row는 첫 행. getAreaSrAltudeInfo·getLCSrAltudeInfo·getLunPhInfo·getAstroEventInfo·getWeekInfo_v2는 키 미승인(403)으로 표본 없음. getLCRiseSetInfo는 같은 날 부산 좌표로 다시 뜬 별도 표본(원천이 가까운 지역명 location을 돌려준다).",
+  "endpoints": {
+    "getRestDeInfo": {
+      "method": "holidays",
+      "rows": 4,
+      "key_counts": {
+        "dateKind": 4,
+        "dateName": 4,
+        "isHoliday": 4,
+        "locdate": 4,
+        "seq": 4
+      },
+      "sample_row": {
+        "dateKind": "01",
+        "dateName": "노동절",
+        "isHoliday": "Y",
+        "locdate": 20260501,
+        "seq": 2
+      }
+    },
+    "getHoliDeInfo": {
+      "method": "national_holidays",
+      "rows": 4,
+      "key_counts": {
+        "dateKind": 4,
+        "dateName": 4,
+        "isHoliday": 4,
+        "locdate": 4,
+        "seq": 4
+      },
+      "sample_row": {
+        "dateKind": "01",
+        "dateName": "노동절",
+        "isHoliday": "Y",
+        "locdate": 20260501,
+        "seq": 2
+      }
+    },
+    "getAnniversaryInfo": {
+      "method": "anniversaries",
+      "rows": 10,
+      "key_counts": {
+        "dateKind": 10,
+        "dateName": 10,
+        "isHoliday": 10,
+        "locdate": 10,
+        "seq": 10
+      },
+      "sample_row": {
+        "dateKind": "02",
+        "dateName": "근로자의 날",
+        "isHoliday": "N",
+        "locdate": 20260501,
+        "seq": 1
+      }
+    },
+    "get24DivisionsInfo": {
+      "method": "solar_terms_24",
+      "rows": 2,
+      "key_counts": {
+        "dateKind": 2,
+        "dateName": 2,
+        "isHoliday": 2,
+        "kst": 2,
+        "locdate": 2,
+        "seq": 2
+      },
+      "sample_row": {
+        "dateKind": "03",
+        "dateName": "입하",
+        "isHoliday": "N",
+        "kst": "2049      ",
+        "locdate": 20260505,
+        "seq": 1
+      }
+    },
+    "getSundryDayInfo": {
+      "method": "sundry_days",
+      "rows": 2,
+      "key_counts": {
+        "dateKind": 2,
+        "dateName": 2,
+        "isHoliday": 2,
+        "locdate": 2,
+        "seq": 2
+      },
+      "sample_row": {
+        "dateKind": "04",
+        "dateName": "초복",
+        "isHoliday": "N",
+        "locdate": 20260715,
+        "seq": 1
+      }
+    },
+    "getLunCalInfo": {
+      "method": "solar_to_lunar",
+      "rows": 1,
+      "key_counts": {
+        "lunDay": 1,
+        "lunIljin": 1,
+        "lunLeapmonth": 1,
+        "lunMonth": 1,
+        "lunNday": 1,
+        "lunSecha": 1,
+        "lunWolgeon": 1,
+        "lunYear": 1,
+        "solDay": 1,
+        "solJd": 1,
+        "solLeapyear": 1,
+        "solMonth": 1,
+        "solWeek": 1,
+        "solYear": 1
+      },
+      "sample_row": {
+        "lunDay": 19,
+        "lunIljin": "기묘(己卯)",
+        "lunLeapmonth": "평",
+        "lunMonth": "03",
+        "lunNday": 30,
+        "lunSecha": "병오(丙午)",
+        "lunWolgeon": "임진(壬辰)",
+        "lunYear": 2026,
+        "solDay": "05",
+        "solJd": 2461166,
+        "solLeapyear": "평",
+        "solMonth": "05",
+        "solWeek": "화",
+        "solYear": 2026
+      }
+    },
+    "getSolCalInfo": {
+      "method": "lunar_to_solar",
+      "rows": 1,
+      "key_counts": {
+        "lunDay": 1,
+        "lunIljin": 1,
+        "lunLeapmonth": 1,
+        "lunMonth": 1,
+        "lunNday": 1,
+        "lunSecha": 1,
+        "lunWolgeon": 1,
+        "lunYear": 1,
+        "solDay": 1,
+        "solJd": 1,
+        "solLeapyear": 1,
+        "solMonth": 1,
+        "solWeek": 1,
+        "solYear": 1
+      },
+      "sample_row": {
+        "lunDay": "08",
+        "lunIljin": "무술(戊戌)",
+        "lunLeapmonth": "평",
+        "lunMonth": "04",
+        "lunNday": 29,
+        "lunSecha": "병오(丙午)",
+        "lunWolgeon": "계사(癸巳)",
+        "lunYear": 2026,
+        "solDay": 24,
+        "solJd": 2461185,
+        "solLeapyear": "평",
+        "solMonth": "05",
+        "solWeek": "일",
+        "solYear": 2026
+      }
+    },
+    "getSpcifyLunCalInfo": {
+      "method": "specific_lunar",
+      "rows": 2,
+      "key_counts": {
+        "lunDay": 2,
+        "lunIljin": 2,
+        "lunLeapmonth": 2,
+        "lunMonth": 2,
+        "lunNday": 2,
+        "lunSecha": 2,
+        "lunWolgeon": 2,
+        "lunYear": 2,
+        "solDay": 2,
+        "solJd": 2,
+        "solLeapyear": 2,
+        "solMonth": 2,
+        "solWeek": 2,
+        "solYear": 2
+      },
+      "sample_row": {
+        "lunDay": "01",
+        "lunIljin": "무술(戊戌)",
+        "lunLeapmonth": "평",
+        "lunMonth": "01",
+        "lunNday": "01",
+        "lunSecha": "을사(乙巳)",
+        "lunWolgeon": "무인(戊寅)",
+        "lunYear": 2025,
+        "solDay": 29,
+        "solJd": 2460705,
+        "solLeapyear": "평",
+        "solMonth": "01",
+        "solWeek": "수",
+        "solYear": 2025
+      }
+    },
+    "getJulDayInfo": {
+      "method": "julian_day",
+      "rows": 1,
+      "key_counts": {
+        "lunDay": 1,
+        "lunIljin": 1,
+        "lunLeapmonth": 1,
+        "lunMonth": 1,
+        "lunNday": 1,
+        "lunSecha": 1,
+        "lunWolgeon": 1,
+        "lunYear": 1,
+        "solDay": 1,
+        "solJd": 1,
+        "solLeapyear": 1,
+        "solMonth": 1,
+        "solWeek": 1,
+        "solYear": 1
+      },
+      "sample_row": {
+        "lunDay": "01",
+        "lunIljin": "계사(癸巳)",
+        "lunLeapmonth": "평",
+        "lunMonth": 10,
+        "lunNday": 30,
+        "lunSecha": "을사(乙巳)",
+        "lunWolgeon": "정해(丁亥)",
+        "lunYear": 2025,
+        "solDay": 20,
+        "solJd": 2461000,
+        "solLeapyear": "평",
+        "solMonth": 11,
+        "solWeek": "목",
+        "solYear": 2025
+      }
+    },
+    "getAreaRiseSetInfo": {
+      "method": "area_rise_set",
+      "rows": 1,
+      "key_counts": {
+        "aste": 1,
+        "astm": 1,
+        "civile": 1,
+        "civilm": 1,
+        "latitude": 1,
+        "latitudeNum": 1,
+        "location": 1,
+        "locdate": 1,
+        "longitude": 1,
+        "longitudeNum": 1,
+        "moonrise": 1,
+        "moonset": 1,
+        "moontransit": 1,
+        "naute": 1,
+        "nautm": 1,
+        "sunrise": 1,
+        "sunset": 1,
+        "suntransit": 1
+      },
+      "sample_row": {
+        "aste": "1847  ",
+        "astm": "0556  ",
+        "civile": "1743  ",
+        "civilm": "0700  ",
+        "latitude": 3734,
+        "latitudeNum": "37.5666660",
+        "location": "서울",
+        "locdate": 20261202,
+        "longitude": 12659,
+        "longitudeNum": "126.9833330",
+        "moonrise": "0036  ",
+        "moonset": "1316  ",
+        "moontransit": "0701  ",
+        "naute": "1815  ",
+        "nautm": "0627  ",
+        "sunrise": "0729  ",
+        "sunset": "1714  ",
+        "suntransit": 122120
+      }
+    },
+    "getLCRiseSetInfo": {
+      "method": "location_rise_set",
+      "rows": 1,
+      "request_params": {
+        "locdate": "20261202",
+        "longitude": 129.0756,
+        "latitude": 35.1796,
+        "dnYn": "Y"
+      },
+      "key_counts": {
+        "aste": 1,
+        "astm": 1,
+        "civile": 1,
+        "civilm": 1,
+        "latitude": 1,
+        "latitudeNum": 1,
+        "location": 1,
+        "locdate": 1,
+        "longitude": 1,
+        "longitudeNum": 1,
+        "moonrise": 1,
+        "moonset": 1,
+        "moontransit": 1,
+        "naute": 1,
+        "nautm": 1,
+        "sunrise": 1,
+        "sunset": 1,
+        "suntransit": 1
+      },
+      "sample_row": {
+        "aste": "1841  ",
+        "astm": "0544  ",
+        "civile": "1739  ",
+        "civilm": "0646  ",
+        "latitude": 3511,
+        "latitudeNum": "35.1833330",
+        "location": "부산",
+        "locdate": 20261202,
+        "longitude": 12905,
+        "longitudeNum": "129.0833330",
+        "moonrise": "0029  ",
+        "moonset": "1307  ",
+        "moontransit": "0653  ",
+        "naute": "1811  ",
+        "nautm": "0615  ",
+        "sunrise": "0714  ",
+        "sunset": "1712  ",
+        "suntransit": 121257
+      }
+    }
+  }
+}
