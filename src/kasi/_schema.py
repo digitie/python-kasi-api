@@ -9,9 +9,25 @@ operation마다 "모델 필드 → 원천 alias" 표를 두고 응답(페이지)
   alias가 하나도 없을 때만 형식 변경으로 본다.
 - 알려진 alias 밖의 새 키는 실패 사유가 아니다. 실패할 때 메시지에만 싣는다.
 
-근거: 2026-12-02 live 응답 표본(tests/data/live_samples_2026-12-02.json)으로 확인한
-operation은 "검증", 이 저장소의 키로 403이라 표본이 없는 operation은 "미검증"이다.
-미검증 operation은 파서 alias를 그대로 기대값으로 둔다.
+## 검증된 필드와 미검증 필드
+
+근거: 2026-12-02 live 응답 표본(tests/data/live_samples_2026-12-02.json).
+
+- 검증(``verified=True``, 기본): 실제 응답 표본으로 키가 온다는 것을 확인한 필드.
+  사라지면 클라이언트 모드(기본 ``schema_drift="raise"``)를 따른다.
+- 미검증(``verified=False`` 또는 ``unverified``에 든 필드): 이 저장소의 키로 호출하지
+  못해(403) 파서 alias·원천 문서로만 아는 필드. 추측이 틀렸을 수 있으므로 사라져도
+  모드와 무관하게 ``KasiSchemaDriftWarning`` 경고만 낸다. 검증된 필드가 함께 사라지면
+  예외 메시지에 ``[미검증]`` 표시와 같이 실린다.
+
+미검증 필드를 검증으로 올리는 법:
+
+1. 그 서비스가 승인된 키로 읽기 전용 GET을 한두 번 해 실제 응답을 뜬다(키는 출력하지 않는다).
+2. operation의 키 집합과 첫 행을 ``tests/data/live_samples_<YYYY-MM-DD>.json``의
+   ``endpoints.<operation>``에 남긴다(``key_counts``·``sample_row``).
+3. 이 표에서 그 operation의 ``verified=False``(또는 ``unverified``의 필드)를 지우고, 실측과
+   다른 alias는 실측에 맞춘다. 원천이 통째로 안 보내는 필드는 ``optional``로 옮긴다.
+4. ``tests/test_schema_drift.py``의 ``UNVERIFIED_OPERATIONS``에서 그 operation을 뺀다.
 """
 
 from __future__ import annotations
@@ -41,6 +57,13 @@ class EndpointSchema:
 
     expected: FieldAliases
     optional: FieldAliases = field(default_factory=dict)
+    #: False면 ``expected`` 전부가 미검증이다(live 표본 없음).
+    verified: bool = True
+    #: ``verified=True``인 표에서 개별로 미검증인 필드 이름.
+    unverified: frozenset[str] = frozenset()
+
+    def is_verified(self, name: str) -> bool:
+        return self.verified and name not in self.unverified
 
     def known_keys(self) -> frozenset[str]:
         keys: set[str] = set()
@@ -97,13 +120,16 @@ def check_schema_drift(
     if not missing:
         return
     unexpected = sorted({str(key) for row in materialized for key in row} - schema.known_keys())
+    unverified = tuple(name for name, _ in missing if not schema.is_verified(name))
     error = KasiSchemaDriftError(
         operation,
         missing,
         tuple(unexpected[:_MAX_UNEXPECTED_KEYS]),
         service_name=service_name,
+        unverified_fields=unverified,
     )
-    if mode == "warn":
+    # 미검증 필드만 사라졌으면 표가 틀렸을 수 있으므로 모드와 무관하게 경고만 낸다.
+    if mode == "warn" or len(unverified) == len(missing):
         warnings.warn(str(error), KasiSchemaDriftWarning, stacklevel=3)
         return
     raise error
@@ -182,6 +208,7 @@ _SOLAR_ALTITUDE = EndpointSchema(
         "longitude_num": ("longitude_num", "longitudeNum"),
         "latitude_num": ("latitude_num", "latitudeNum"),
     },
+    verified=False,
 )
 
 ENDPOINT_SCHEMAS: dict[str, EndpointSchema] = {
@@ -210,6 +237,7 @@ ENDPOINT_SCHEMAS: dict[str, EndpointSchema] = {
             "sol_day": ("solDay",),
             "lun_age": ("lunAge",),
         },
+        verified=False,
     ),
     # 미검증: 천문현상. 비고(remarks)는 비어 있거나 없을 수 있다.
     "getAstroEventInfo": EndpointSchema(
@@ -223,6 +251,7 @@ ENDPOINT_SCHEMAS: dict[str, EndpointSchema] = {
             "astro_time": ("astroTime",),
             "remarks": ("remarks",),
         },
+        verified=False,
     ),
     # 미검증: 요일 정보.
     "getWeekInfo_v2": EndpointSchema(
@@ -232,5 +261,6 @@ ENDPOINT_SCHEMAS: dict[str, EndpointSchema] = {
             "day": ("dd", "day"),
             "week": ("week",),
         },
+        verified=False,
     ),
 }

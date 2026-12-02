@@ -9,7 +9,12 @@ from typing import Any
 import pytest
 
 from kasi import KasiClient, KasiParseError, KasiSchemaDriftError, KasiSchemaDriftWarning
-from kasi._schema import ENDPOINT_SCHEMAS, find_missing_fields
+from kasi._schema import (
+    ENDPOINT_SCHEMAS,
+    EndpointSchema,
+    check_schema_drift,
+    find_missing_fields,
+)
 from kasi.parser import PARSERS, parse_function_response
 from tests.conftest import FakeResponse, FakeSession, kasi_payload
 
@@ -26,6 +31,46 @@ def _client(*payloads: dict[str, Any], mode: str = "raise") -> KasiClient:
 def _body(rows: list[dict[str, Any]]) -> dict[str, Any]:
     body: dict[str, Any] = kasi_payload(rows)["response"]["body"]
     return body
+
+
+#: live 표본이 없어(이 키로 403) ``verified=False``인 operation. 표본을 남기고 검증으로
+#: 올리면 여기서도 뺀다(_schema.py 머리말의 승격 절차).
+UNVERIFIED_OPERATIONS = frozenset(
+    {
+        "getAreaSrAltudeInfo",
+        "getLCSrAltudeInfo",
+        "getLunPhInfo",
+        "getAstroEventInfo",
+        "getWeekInfo_v2",
+    }
+)
+
+
+def test_verified_flag_matches_live_samples() -> None:
+    for operation, schema in ENDPOINT_SCHEMAS.items():
+        verified = all(schema.is_verified(name) for name in schema.expected)
+        assert verified == (operation not in UNVERIFIED_OPERATIONS), operation
+        assert verified == (operation in SAMPLES), operation
+
+
+async def test_unverified_field_missing_only_warns_even_in_raise_mode() -> None:
+    row = {"solYear": "2026", "solMonth": "12", "solDay": "02", "moonAge": "12.3"}
+    client = _client(kasi_payload([row]))
+    with pytest.warns(KasiSchemaDriftWarning, match=r"lun_age\(lunAge\)\[미검증\]"):
+        page = await client.moon_phase(sol_year=2026, sol_month=12, sol_day=2)
+    assert page.items[0].lun_age is None
+
+
+def test_verified_and_unverified_missing_together_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    schema = EndpointSchema(expected={"a": ("a",), "b": ("b",)}, unverified=frozenset({"b"}))
+    monkeypatch.setitem(ENDPOINT_SCHEMAS, "testOp", schema)
+    with pytest.raises(KasiSchemaDriftError) as caught:
+        check_schema_drift([{"c": "1"}], "testOp")
+    assert caught.value.unverified_fields == ("b",)
+    assert "b(b)[미검증]" in str(caught.value)
+    assert "a(a)[" not in str(caught.value)
 
 
 def test_every_typed_operation_has_a_schema() -> None:

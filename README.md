@@ -165,6 +165,11 @@ save_fixture(
 replay(`parse_function_response`)도 같은 검사를 거친다. `raw_endpoint()`/`request()`는 검사하지 않는다.
 한 행이라도 못 읽거나 객체가 아닌 행이 섞이면 나머지 행만 돌려주지 않고 `KasiParseError`다.
 
+표의 필드는 **검증**(2026-12-02 실제 응답 표본으로 확인, 11개 operation)과 **미검증**(`verified=False`,
+이 저장소의 키로 403이라 파서 alias로만 아는 태양고도 2·월령·천문현상·요일 5개 operation)으로 나뉜다.
+미검증 필드만 사라지면 모드와 무관하게 경고만 내고, 검증된 필드가 사라지면 기본 설정에서 실패한다.
+미검증을 검증으로 올리는 절차는 `src/kasi/_schema.py` 머리말에 있다.
+
 ### API 카탈로그와 디버그 UI
 
 `api_catalog()`는 지원 API의 함수명, 사람이 읽기 좋은 데이터셋명, data.go.kr 데이터셋 ID,
