@@ -1,5 +1,5 @@
 {
-  "_note": "2026-12-02 live 읽기 전용 GET 표본(공개 역법·천문 자료). key_counts는 행마다 키가 나온 횟수, sample_row는 첫 행. getAreaSrAltudeInfo·getLCSrAltudeInfo·getLunPhInfo·getAstroEventInfo·getWeekInfo_v2는 키 미승인(403)으로 표본 없음.",
+  "_note": "2026-12-02 live 읽기 전용 GET 표본(공개 역법·천문 자료). key_counts는 행마다 키가 나온 횟수, sample_row는 첫 행. getAreaSrAltudeInfo·getLCSrAltudeInfo·getLunPhInfo·getAstroEventInfo·getWeekInfo_v2는 키 미승인(403)으로 표본 없음. getLCRiseSetInfo는 같은 날 부산 좌표로 다시 뜬 별도 표본(원천이 가까운 지역명 location을 돌려준다).",
   "endpoints": {
     "getRestDeInfo": {
       "method": "holidays",
@@ -284,6 +284,12 @@
     "getLCRiseSetInfo": {
       "method": "location_rise_set",
       "rows": 1,
+      "request_params": {
+        "locdate": "20261202",
+        "longitude": 129.0756,
+        "latitude": 35.1796,
+        "dnYn": "Y"
+      },
       "key_counts": {
         "aste": 1,
         "astm": 1,
@@ -305,24 +311,24 @@
         "suntransit": 1
       },
       "sample_row": {
-        "aste": "1847  ",
-        "astm": "0556  ",
-        "civile": "1743  ",
-        "civilm": "0700  ",
-        "latitude": 3734,
-        "latitudeNum": "37.5666660",
-        "location": "서울",
+        "aste": "1841  ",
+        "astm": "0544  ",
+        "civile": "1739  ",
+        "civilm": "0646  ",
+        "latitude": 3511,
+        "latitudeNum": "35.1833330",
+        "location": "부산",
         "locdate": 20261202,
-        "longitude": 12659,
-        "longitudeNum": "126.9833330",
-        "moonrise": "0036  ",
-        "moonset": "1316  ",
-        "moontransit": "0701  ",
-        "naute": "1815  ",
-        "nautm": "0627  ",
-        "sunrise": "0729  ",
-        "sunset": "1714  ",
-        "suntransit": 122120
+        "longitude": 12905,
+        "longitudeNum": "129.0833330",
+        "moonrise": "0029  ",
+        "moonset": "1307  ",
+        "moontransit": "0653  ",
+        "naute": "1811  ",
+        "nautm": "0615  ",
+        "sunrise": "0714  ",
+        "sunset": "1712  ",
+        "suntransit": 121257
       }
     }
   }

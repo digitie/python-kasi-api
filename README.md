@@ -163,7 +163,11 @@ save_fixture(
 실패가 아니다(새 키는 예외 메시지에 이름만 싣는다). 기본은 실패이며 꼭 필요하면
 `KasiClient(..., schema_drift="warn")`로 `KasiSchemaDriftWarning` 경고만 받을 수 있다. 저장 원문
 replay(`parse_function_response`)도 같은 검사를 거친다. `raw_endpoint()`/`request()`는 검사하지 않는다.
-한 행이라도 못 읽거나 객체가 아닌 행이 섞이면 나머지 행만 돌려주지 않고 `KasiParseError`다.
+검증된 operation은 한 행이라도 못 읽거나 객체가 아닌 행이 섞이면 나머지 행만 돌려주지 않고
+`KasiParseError`다. 미검증 operation은 파서가 원천 형식을 모를 수 있어 못 읽는 행을 건너뛰고 경고·로그를
+남긴다(모든 행이 실패하면 실패). `parse_function_response(..., schema_drift="warn")`으로 replay도 경고만 받을
+수 있다. 형식 변경은 모드와 무관하게 매번 `logging.getLogger("kasi")`에 WARNING으로도 남는다(값 없는 같은
+메시지). 파이썬 기본 경고 필터는 같은 위치의 경고를 한 번만 보여 주므로 장기 수집기는 이 logger를 수집해야 한다.
 
 표의 필드는 **검증**(2026-12-02 실제 응답 표본으로 확인, 11개 operation)과 **미검증**(`verified=False`,
 이 저장소의 키로 403이라 파서 alias로만 아는 태양고도 2·월령·천문현상·요일 5개 operation)으로 나뉜다.

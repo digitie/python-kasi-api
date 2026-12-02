@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import warnings
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -23,9 +24,15 @@ from ._convert import (
 )
 from ._http import DEFAULT_BASE_URL, KasiHttp, SessionLike, public_request_params
 from ._ratelimit import AsyncTokenBucket
-from ._schema import SchemaDriftMode, check_schema_drift, validate_schema_drift_mode
+from ._schema import (
+    SchemaDriftMode,
+    check_schema_drift,
+    is_verified_operation,
+    logger,
+    validate_schema_drift_mode,
+)
 from .debug import DebugRun, build_debug_run
-from .exceptions import KasiParseError
+from .exceptions import KasiParseError, KasiSchemaDriftWarning
 from .models import (
     AstroEvent,
     KasiCallContext,
@@ -355,18 +362,7 @@ class KasiClient:
             check_schema_drift(
                 rows, operation, service_name=service_name, mode=self.schema_drift
             )
-        try:
-            # 한 행이라도 못 읽으면 실패다. 일부 행만 조용히 버리면 결과가 줄어든 것을
-            # 호출자가 알 수 없다.
-            parsed = tuple(parser(row) for row in rows)
-        except (TypeError, ValueError) as exc:
-            raise KasiParseError(
-                f"{operation}: failed to parse item: {exc}",
-                service_name=service_name,
-                endpoint=operation,
-                failure_kind="parse",
-                response=rows,
-            ) from exc
+        parsed = _parse_rows(rows, parser, operation, service_name=service_name)
         public_params = public_request_params(params=params, response_format=fmt)
         return Page(
             items=parsed,
@@ -845,6 +841,50 @@ def _extract_items(
         failure_kind="parse",
         response=body,
     )
+
+
+def _parse_rows(
+    rows: tuple[RawRecord, ...],
+    parser: Callable[[RawRecord], T],
+    operation: str,
+    *,
+    service_name: str | None,
+) -> tuple[T, ...]:
+    """행을 파싱한다. 검증된 operation은 한 행이라도 실패하면 실패한다.
+
+    live 표본으로 확인하지 못한(미검증) operation은 파서가 원천 형식을 모를 수 있으므로
+    예전처럼 못 읽는 행을 버리고 경고·로그를 남긴다. 모든 행이 실패하면 그때는 실패다.
+    """
+
+    strict = is_verified_operation(operation)
+    parsed: list[T] = []
+    first_error: Exception | None = None
+    for row in rows:
+        try:
+            parsed.append(parser(row))
+        except (TypeError, ValueError) as exc:
+            if strict:
+                raise KasiParseError(
+                    f"{operation}: failed to parse item: {exc}",
+                    service_name=service_name,
+                    endpoint=operation,
+                    failure_kind="parse",
+                    response=rows,
+                ) from exc
+            first_error = first_error or exc
+    if rows and not parsed:
+        raise KasiParseError(
+            f"{operation}: failed to parse item: {first_error}",
+            service_name=service_name,
+            endpoint=operation,
+            failure_kind="parse",
+            response=rows,
+        ) from first_error
+    if len(parsed) != len(rows):
+        message = f"KASI {operation}: 파싱하지 못한 행 {len(rows) - len(parsed)}개를 건너뜀(미검증)"
+        logger.warning(message)
+        warnings.warn(message, KasiSchemaDriftWarning, stacklevel=4)
+    return tuple(parsed)
 
 
 def _text_or_none(value: Any) -> str | None:

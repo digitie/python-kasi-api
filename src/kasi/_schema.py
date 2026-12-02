@@ -32,6 +32,7 @@ operation마다 "모델 필드 → 원천 alias" 표를 두고 응답(페이지)
 
 from __future__ import annotations
 
+import logging
 import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -45,6 +46,10 @@ SCHEMA_DRIFT_MODES: tuple[SchemaDriftMode, ...] = ("raise", "warn")
 FieldAliases = Mapping[str, tuple[str, ...]]
 
 _MAX_UNEXPECTED_KEYS = 10
+
+#: 형식 변경은 ``warnings``(기본 필터는 같은 위치 경고를 한 번만 보여 준다)와 별도로
+#: 이 logger에 매번 WARNING으로 남긴다(값 없는 같은 메시지). 장기 수집기는 이 logger를 본다.
+logger = logging.getLogger("kasi")
 
 
 @dataclass(frozen=True)
@@ -100,6 +105,13 @@ def find_missing_fields(
     )
 
 
+def is_verified_operation(operation: str) -> bool:
+    """표에 있고 live 표본으로 확인한(``verified=True``) operation인지."""
+
+    schema = ENDPOINT_SCHEMAS.get(operation)
+    return schema is not None and schema.verified
+
+
 def check_schema_drift(
     rows: Iterable[Mapping[str, Any]],
     operation: str,
@@ -129,6 +141,7 @@ def check_schema_drift(
         unverified_fields=unverified,
     )
     # 미검증 필드만 사라졌으면 표가 틀렸을 수 있으므로 모드와 무관하게 경고만 낸다.
+    logger.warning(str(error))
     if mode == "warn" or len(unverified) == len(missing):
         warnings.warn(str(error), KasiSchemaDriftWarning, stacklevel=3)
         return
