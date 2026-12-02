@@ -93,6 +93,21 @@ class SpecialDay(KasiModel):
             return None
 
 
+class Holiday(KasiModel):
+    """`holiday_month()`가 엄격 검증한 `getRestDeInfo` 한 행.
+
+    `SpecialDay`와 달리 필드가 비어 있거나 형식이 어긋난 행은 이 모델로 만들어지지 않는다.
+    `is_holiday`는 제공기관의 `isHoliday`(`Y`/`N`) 그대로이며 걸러내지 않는다.
+    """
+
+    solar_date: date
+    name: str
+    is_holiday: bool
+    date_kind: str | None
+    seq: int | None
+    raw: RawRecord = Field(repr=False)
+
+
 class LunarSolarDate(KasiModel):
     """음양력 변환 record."""
 
@@ -226,6 +241,46 @@ def special_day_from_row(row: RawRecord) -> SpecialDay:
         date_kind=_text(row.get("dateKind")),
         is_holiday=to_bool_yn(row.get("isHoliday")),
         date_name=_text(row.get("dateName")),
+        raw=row,
+    )
+
+
+def holiday_from_row(row: RawRecord, *, sol_year: str, sol_month: str) -> Holiday:
+    """`getRestDeInfo` 한 행을 검증해 `Holiday`로 만든다. 어긋나면 `ValueError`.
+
+    JSON 응답은 `locdate`를 숫자로, XML 응답은 문자열로 준다. 둘 다 8자리 ASCII 숫자
+    `YYYYMMDD`여야 하고 실재하는 날짜여야 하며, 요청한 양력 연월에 속해야 한다.
+    `dateName`은 비어 있지 않은 문자열, `isHoliday`는 `Y`/`N`(대소문자 무시)만 허용한다.
+    """
+
+    raw_locdate = row.get("locdate")
+    if isinstance(raw_locdate, bool) or not isinstance(raw_locdate, (int, str)):
+        raise ValueError(f"locdate must be YYYYMMDD (got {raw_locdate!r})")
+    locdate = str(raw_locdate).strip()
+    if len(locdate) != 8 or not locdate.isascii() or not locdate.isdecimal():
+        raise ValueError(f"locdate must be YYYYMMDD (got {raw_locdate!r})")
+    try:
+        solar_date = date(int(locdate[:4]), int(locdate[4:6]), int(locdate[6:8]))
+    except ValueError as exc:
+        raise ValueError(f"locdate is not a calendar date (got {locdate!r})") from exc
+    if locdate[:6] != f"{sol_year}{sol_month}":
+        raise ValueError(f"locdate {locdate} is outside requested month {sol_year}{sol_month}")
+
+    raw_name = row.get("dateName")
+    name = raw_name.strip() if isinstance(raw_name, str) else ""
+    if not name:
+        raise ValueError(f"dateName must be a non-empty string (got {raw_name!r})")
+
+    is_holiday = to_bool_yn(row.get("isHoliday"))  # Y/N 밖의 값은 여기서 ValueError
+    if is_holiday is None:
+        raise ValueError("isHoliday must be 'Y' or 'N' (got an empty value)")
+
+    return Holiday(
+        solar_date=solar_date,
+        name=name,
+        is_holiday=is_holiday,
+        date_kind=_text(row.get("dateKind")),
+        seq=to_int_or_none(row.get("seq")),
         raw=row,
     )
 

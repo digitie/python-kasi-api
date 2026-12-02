@@ -45,6 +45,11 @@ public API를 목표로 합니다.
 - `items.item`은 단일 dict 또는 list일 수 있으므로 항상 정규화할 것.
 - `totalCount`의 누락·잘못된 타입을 행 수로 보정하지 말 것. 명시적 0은 그대로,
   미확인은 `None`으로 보존하며 live 조회와 fixture replay가 같아야 한다.
+- 월 단위 공휴일의 완전성·행 검증은 `holiday_month()`가 정본이다. 소비자 저장소에 같은
+  검증을 다시 두지 않도록, 필요한 규칙은 이 helper와 `tests/recorded/rest_de_info/` 실제
+  응답 테스트에 추가할 것. `holidays()`는 여전히 요청한 한 페이지만 `Page[SpecialDay]`로
+  돌려주고 완전성(`totalCount`·페이지)을 확인하지 않는다. 다만 `isHoliday`는 이 변경부터
+  엄격하다 — `Y`/`N` 밖의 값은 `None`이 아니라 `KasiParseError`다(값 없음·빈 문자열만 `None`).
 - 이 Windows 환경에서 `rg`가 권한 문제로 실패하면 `Get-ChildItem -Recurse -File`과
   `Select-String`으로 우회하고, 한글 문서를 읽을 때는 `Get-Content -Raw -Encoding UTF8`을
   사용할 것.

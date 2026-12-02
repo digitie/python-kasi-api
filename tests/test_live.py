@@ -43,6 +43,19 @@ async def test_live_holidays_from_env_key() -> None:
 
 
 @pytest.mark.live
+async def test_live_holiday_month_is_complete_and_strict() -> None:
+    async with _live_client() as client:
+
+        may = await client.holiday_month(sol_year=2026, sol_month=5)
+        april = await client.holiday_month(sol_year=2026, sol_month=4)
+
+        assert may
+        assert all(item.solar_date.year == 2026 and item.solar_date.month == 5 for item in may)
+        assert all(item.name for item in may)
+        assert april == ()
+
+
+@pytest.mark.live
 async def test_live_solar_to_lunar() -> None:
     async with _live_client() as client:
 
