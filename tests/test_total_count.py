@@ -20,7 +20,10 @@ from .conftest import FakeResponse, FakeSession, kasi_payload
 async def test_live_and_replay_preserve_unverified_or_contradictory_count(
     value: Any, expected: int | None, has_item: bool,
 ) -> None:
-    row = {"locdate": "20260927", "dateName": "휴일", "isHoliday": "Y"}
+    row = {
+        "locdate": "20260927", "seq": "1", "dateKind": "01", "dateName": "휴일",
+        "isHoliday": "Y",
+    }
     response = kasi_payload(row if has_item else None)
     body = response["response"]["body"]
     if value is None:

@@ -23,6 +23,7 @@ from ._convert import (
 )
 from ._http import DEFAULT_BASE_URL, KasiHttp, SessionLike, public_request_params
 from ._ratelimit import AsyncTokenBucket
+from ._schema import SchemaDriftMode, check_schema_drift, validate_schema_drift_mode
 from .debug import DebugRun, build_debug_run
 from .exceptions import KasiParseError
 from .models import (
@@ -94,6 +95,7 @@ class KasiClient:
         session: SessionLike | None = None,
         response_format: str | None = "json",
         dotenv_path: str | os.PathLike[str] | None = None,
+        schema_drift: SchemaDriftMode = "raise",
     ) -> None:
         key = _explicit_service_key(api_key=api_key, service_key=service_key) or _first_env(
             DEFAULT_ENV_NAMES,
@@ -109,6 +111,7 @@ class KasiClient:
         self.base_url = base_url.rstrip("/")
         self.service_key_param = service_key_param
         self.response_format = response_format
+        self.schema_drift: SchemaDriftMode = validate_schema_drift_mode(schema_drift)
         self.config = KasiConfig(
             api_key=key,
             base_url=self.base_url,
@@ -218,6 +221,7 @@ class KasiClient:
             request_params,
             lambda row: row,
             response_format=response_format,
+            check_drift=False,
         )
 
     async def holidays(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
@@ -336,6 +340,7 @@ class KasiClient:
         parser: Callable[[RawRecord], T],
         *,
         response_format: str | None = None,
+        check_drift: bool = True,
     ) -> Page[T]:
         fmt = self._resolve_format(response_format)
         http_result = await self._http.get_result(
@@ -346,22 +351,22 @@ class KasiClient:
         )
         body = http_result.body
         rows = _extract_items(body, operation, service_name=service_name)
-        parsed_rows: list[T] = []
-        parse_error: Exception | None = None
-        for row in rows:
-            try:
-                parsed_rows.append(parser(row))
-            except (TypeError, ValueError) as exc:
-                parse_error = exc
-        if rows and not parsed_rows:
+        if check_drift:
+            check_schema_drift(
+                rows, operation, service_name=service_name, mode=self.schema_drift
+            )
+        try:
+            # 한 행이라도 못 읽으면 실패다. 일부 행만 조용히 버리면 결과가 줄어든 것을
+            # 호출자가 알 수 없다.
+            parsed = tuple(parser(row) for row in rows)
+        except (TypeError, ValueError) as exc:
             raise KasiParseError(
-                f"{operation}: failed to parse item: {parse_error}",
+                f"{operation}: failed to parse item: {exc}",
                 service_name=service_name,
                 endpoint=operation,
                 failure_kind="parse",
                 response=rows,
-            ) from parse_error
-        parsed = tuple(parsed_rows)
+            ) from exc
         public_params = public_request_params(params=params, response_format=fmt)
         return Page(
             items=parsed,
@@ -830,10 +835,9 @@ def _extract_items(
         return ()
     if isinstance(item_data, Mapping):
         return (item_data,)
-    if isinstance(item_data, list):
-        valid_items = tuple(item for item in item_data if isinstance(item, Mapping))
-        if valid_items:
-            return valid_items
+    # 객체가 아닌 행이 섞이면 조용히 걸러 내지 않고 실패한다.
+    if isinstance(item_data, list) and all(isinstance(item, Mapping) for item in item_data):
+        return tuple(item_data)
     raise KasiParseError(
         f"{endpoint}: response.body.items.item was not an object or list",
         endpoint=endpoint,

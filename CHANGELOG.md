@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-02 — 형식 변경 감지
+
+- 모델을 돌려주는 16개 operation이 응답마다 "모델 필드 → 원천 alias" 표로 형식 변경을 검사한다. 원천이 보내던 필드가 모든 행에서 키째로 사라지면 조용히 `None`을 채우지 않고 `KasiSchemaDriftError`(`KasiParseError` 하위, `retryable=False`)를 낸다. 값이 빈 것·희소 필드·새 키 추가는 실패가 아니다. `KasiClient(schema_drift="raise"|"warn")`(기본 raise).
+- 한 행이라도 파싱에 실패하거나 객체가 아닌 행이 섞이면 나머지 행만 돌려주던 동작을 `KasiParseError`로 바꾼다.
+- 2026-12-02 실제 응답 표본(11개 operation)을 `tests/data/`에 남겼다.
+
 ## 미배포 — 비동기/TPS 전환
 
 - KasiClient를 비동기 전용으로 통합하고 동기 facade/실행 스레드를 제거했다.

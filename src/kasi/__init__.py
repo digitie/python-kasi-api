@@ -14,6 +14,8 @@ from .exceptions import (
     KasiParseError,
     KasiRateLimitError,
     KasiRequestError,
+    KasiSchemaDriftError,
+    KasiSchemaDriftWarning,
     KasiServerError,
 )
 from .models import (
@@ -46,6 +48,8 @@ __all__ = [
     "KasiParseError",
     "KasiRateLimitError",
     "KasiRequestError",
+    "KasiSchemaDriftError",
+    "KasiSchemaDriftWarning",
     "KasiServerError",
     "LunarSolarDate",
     "MoonPhase",

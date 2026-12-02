@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ._convert import sanitize_request_params, to_int_or_none, total_count_or_none
+from ._schema import check_schema_drift
 from .client import (
     ASTRO_EVENT_SERVICE,
     LRSR_CLD_SERVICE,
@@ -174,6 +175,8 @@ def parse_function_response(
         ) from exc
 
     rows = _extract_items(body, spec.endpoint, service_name=spec.service_name)
+    # 저장된 원문도 live 호출과 같은 형식 변경 검사를 거친다.
+    check_schema_drift(rows, spec.endpoint, service_name=spec.service_name)
     try:
         parsed = tuple(spec.row_parser(row) for row in rows)
     except (TypeError, ValueError) as exc:

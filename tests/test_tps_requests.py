@@ -23,7 +23,10 @@ class CountingBucket(AsyncTokenBucket):
 async def test_shared_request_debug_retry_and_redirect_budget():
     bucket = CountingBucket()
     seen = []
-    payload = kasi_payload({"dateName": "어린이날", "locdate": "20260505", "isHoliday": "Y"})
+    payload = kasi_payload(
+        {"dateName": "어린이날", "locdate": "20260505", "isHoliday": "Y", "seq": "1",
+         "dateKind": "01"}
+    )
 
     def respond(request):
         seen.append(request.url.path)

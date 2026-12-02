@@ -153,6 +153,18 @@ save_fixture(
 지원 assertion mode는 `snapshot`, `schema_only`, `required_fields`이며, `count`는 간단한 결과
 개수 비교용으로 사용할 수 있습니다.
 
+### 형식 변경 감지(schema drift)
+
+원천이 필드 이름을 바꾸면 `row.get()`으로 읽는 값이 오류 없이 모두 `None`이 된다(2026-12 data.go.kr
+휴게소 표준데이터 사고). 그래서 모델을 돌려주는 16개 operation은 응답(페이지)마다
+`src/kasi/_schema.py`의 "모델 필드 → 원천 alias" 표로 검사한다. 행이 1개 이상인데 원천이 늘 보내던
+필드의 alias가 **모든 행에서 키째로** 없으면 `KasiSchemaDriftError`(`KasiParseError` 하위,
+`failure_kind="parse"`, `retryable=False`)를 낸다. 값이 빈 것·일부 행에만 없는 희소 필드·새 키 추가는
+실패가 아니다(새 키는 예외 메시지에 이름만 싣는다). 기본은 실패이며 꼭 필요하면
+`KasiClient(..., schema_drift="warn")`로 `KasiSchemaDriftWarning` 경고만 받을 수 있다. 저장 원문
+replay(`parse_function_response`)도 같은 검사를 거친다. `raw_endpoint()`/`request()`는 검사하지 않는다.
+한 행이라도 못 읽거나 객체가 아닌 행이 섞이면 나머지 행만 돌려주지 않고 `KasiParseError`다.
+
 ### API 카탈로그와 디버그 UI
 
 `api_catalog()`는 지원 API의 함수명, 사람이 읽기 좋은 데이터셋명, data.go.kr 데이터셋 ID,
