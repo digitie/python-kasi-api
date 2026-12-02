@@ -233,6 +233,26 @@ async def test_malformed_row_is_parse_error_not_dropped(row: dict[str, Any]) -> 
     assert info.value.endpoint == "getRestDeInfo"
 
 
+@pytest.mark.parametrize("missing", ["dateName", "isHoliday", "locdate"])
+async def test_key_missing_from_every_row_is_drift_even_in_warn_mode(missing: str) -> None:
+    from kasi.exceptions import KasiSchemaDriftError, KasiSchemaDriftWarning
+
+    row = {key: value for key, value in ROW.items() if key != missing}
+    client, _ = _client(_json(_payload({"item": [row]}, 1)))
+    async with client:
+        with pytest.raises(KasiSchemaDriftError):
+            await client.holiday_month(sol_year=2026, sol_month=9)
+
+    # warn 모드는 drift를 경고로만 알리지만, holiday_month의 행 검증이 여전히 그 달을 거부한다.
+    session = FakeSession(_json(_payload({"item": [row]}, 1)))
+    async with KasiClient(
+        "fake-test-key", session=session, retries=0, schema_drift="warn"
+    ) as warn_client:
+        with pytest.warns(KasiSchemaDriftWarning), pytest.raises(KasiParseError) as info:
+            await warn_client.holiday_month(sol_year=2026, sol_month=9)
+    assert info.value.failure_kind == "parse"
+
+
 @pytest.mark.parametrize("total", [1, 2])
 async def test_non_object_item_entry_is_parse_error(total: int) -> None:
     client, _ = _client(_json(_payload({"item": [ROW, "junk"]}, total)))
