@@ -17,6 +17,7 @@ from .client import (
     SR_ALTITUDE_SERVICE,
     WEEK_INFO_SERVICE,
     _extract_items,
+    _parse_rows,
 )
 from .exceptions import KasiParseError
 from .models import (
@@ -176,18 +177,9 @@ def parse_function_response(
         ) from exc
 
     rows = _extract_items(body, spec.endpoint, service_name=spec.service_name)
-    # 저장된 원문도 live 호출과 같은 형식 변경 검사를 거친다.
+    # 저장된 원문도 live 호출과 같은 형식 변경 검사와 행 파싱 규칙을 거친다.
     check_schema_drift(rows, spec.endpoint, service_name=spec.service_name, mode=schema_drift)
-    try:
-        parsed = tuple(spec.row_parser(row) for row in rows)
-    except (TypeError, ValueError) as exc:
-        raise KasiParseError(
-            f"{spec.endpoint}: failed to parse fixture item: {exc}",
-            service_name=spec.service_name,
-            endpoint=spec.endpoint,
-            failure_kind="parse",
-            response=rows,
-        ) from exc
+    parsed = _parse_rows(rows, spec.row_parser, spec.endpoint, service_name=spec.service_name)
 
     return Page(
         items=parsed,

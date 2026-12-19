@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import warnings
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, TypeVar
@@ -76,7 +76,7 @@ T = TypeVar("T")
 class KasiConfig:
     """KASI 클라이언트 실행 설정."""
 
-    api_key: str
+    api_key: str = field(repr=False)
     base_url: str = DEFAULT_BASE_URL
     service_key_param: str = "serviceKey"
     timeout: float = 10.0
@@ -114,7 +114,11 @@ class KasiClient:
             names = ", ".join(DEFAULT_ENV_NAMES)
             from .exceptions import KasiAuthError
 
-            raise KasiAuthError(f"service_key is required. Set one of: {names}")
+            raise KasiAuthError(
+                f"service_key is required. Set one of: {names}",
+                failure_kind="auth",
+                retryable=False,
+            )
         self.service_key = key
         self.api_key = key
         self.base_url = base_url.rstrip("/")
@@ -189,7 +193,9 @@ class KasiClient:
             env_files = ", ".join(DEFAULT_DOTENV_NAMES)
             raise KasiAuthError(
                 f"none of these environment variables are set: {names}; "
-                f"also checked local {env_files}"
+                f"also checked local {env_files}",
+                failure_kind="auth",
+                retryable=False,
             )
         return cls(api_key=resolved_key, **kwargs)
 
@@ -233,47 +239,234 @@ class KasiClient:
             check_drift=False,
         )
 
-    async def holidays(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
-        return await self.special_days.holidays(*args, **kwargs)
+    async def holidays(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self.special_days.holidays(
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def holiday_month(self, *args: Any, **kwargs: Any) -> tuple[Holiday, ...]:
-        return await self.special_days.holiday_month(*args, **kwargs)
+    async def holiday_month(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int,
+        num_of_rows: int = 50,
+        response_format: str | None = None,
+    ) -> tuple[Holiday, ...]:
+        return await self.special_days.holiday_month(
+            sol_year=sol_year,
+            sol_month=sol_month,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def national_holidays(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
-        return await self.special_days.national_holidays(*args, **kwargs)
+    async def national_holidays(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self.special_days.national_holidays(
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def anniversaries(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
-        return await self.special_days.anniversaries(*args, **kwargs)
+    async def anniversaries(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self.special_days.anniversaries(
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def solar_terms_24(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
-        return await self.special_days.solar_terms_24(*args, **kwargs)
+    async def solar_terms_24(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self.special_days.solar_terms_24(
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def sundry_days(self, *args: Any, **kwargs: Any) -> Page[SpecialDay]:
-        return await self.special_days.sundry_days(*args, **kwargs)
+    async def sundry_days(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self.special_days.sundry_days(
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def solar_to_lunar(self, *args: Any, **kwargs: Any) -> Page[LunarSolarDate]:
-        return await self.calendar.solar_to_lunar(*args, **kwargs)
+    async def solar_to_lunar(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int,
+        sol_day: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[LunarSolarDate]:
+        return await self.calendar.solar_to_lunar(
+            sol_year=sol_year,
+            sol_month=sol_month,
+            sol_day=sol_day,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def lunar_to_solar(self, *args: Any, **kwargs: Any) -> Page[LunarSolarDate]:
-        return await self.calendar.lunar_to_solar(*args, **kwargs)
+    async def lunar_to_solar(
+        self,
+        *,
+        lun_year: str | int,
+        lun_month: str | int,
+        lun_day: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[LunarSolarDate]:
+        return await self.calendar.lunar_to_solar(
+            lun_year=lun_year,
+            lun_month=lun_month,
+            lun_day=lun_day,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def specific_lunar(self, *args: Any, **kwargs: Any) -> Page[LunarSolarDate]:
-        return await self.calendar.specific_lunar(*args, **kwargs)
+    async def specific_lunar(
+        self,
+        *,
+        from_sol_year: str | int,
+        to_sol_year: str | int,
+        lun_month: str | int,
+        lun_day: str | int,
+        leap_month: bool | str,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[LunarSolarDate]:
+        return await self.calendar.specific_lunar(
+            from_sol_year=from_sol_year,
+            to_sol_year=to_sol_year,
+            lun_month=lun_month,
+            lun_day=lun_day,
+            leap_month=leap_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def julian_day(self, *args: Any, **kwargs: Any) -> Page[LunarSolarDate]:
-        return await self.calendar.julian_day(*args, **kwargs)
+    async def julian_day(
+        self,
+        sol_jd: str | int,
+        *,
+        response_format: str | None = None,
+    ) -> Page[LunarSolarDate]:
+        return await self.calendar.julian_day(sol_jd, response_format=response_format)
 
-    async def area_rise_set(self, *args: Any, **kwargs: Any) -> Page[RiseSet]:
-        return await self.rise_set.area(*args, **kwargs)
+    async def area_rise_set(
+        self,
+        *,
+        locdate: str | int | date | datetime,
+        location: str,
+        response_format: str | None = None,
+    ) -> Page[RiseSet]:
+        return await self.rise_set.area(
+            locdate=locdate,
+            location=location,
+            response_format=response_format,
+        )
 
-    async def location_rise_set(self, *args: Any, **kwargs: Any) -> Page[RiseSet]:
-        return await self.rise_set.location(*args, **kwargs)
+    async def location_rise_set(
+        self,
+        *,
+        locdate: str | int | date | datetime,
+        longitude: str | int | float,
+        latitude: str | int | float,
+        dn_yn: bool | str | None = None,
+        response_format: str | None = None,
+    ) -> Page[RiseSet]:
+        return await self.rise_set.location(
+            locdate=locdate,
+            longitude=longitude,
+            latitude=latitude,
+            dn_yn=dn_yn,
+            response_format=response_format,
+        )
 
-    async def area_solar_altitude(self, *args: Any, **kwargs: Any) -> Page[SolarAltitude]:
-        return await self.solar_altitude.area(*args, **kwargs)
+    async def area_solar_altitude(
+        self,
+        *,
+        locdate: str | int | date | datetime,
+        location: str,
+        response_format: str | None = None,
+    ) -> Page[SolarAltitude]:
+        return await self.solar_altitude.area(
+            locdate=locdate,
+            location=location,
+            response_format=response_format,
+        )
 
-    async def location_solar_altitude(self, *args: Any, **kwargs: Any) -> Page[SolarAltitude]:
-        return await self.solar_altitude.location(*args, **kwargs)
+    async def location_solar_altitude(
+        self,
+        *,
+        locdate: str | int | date | datetime,
+        longitude: str | int | float,
+        latitude: str | int | float,
+        dn_yn: bool | str | None = None,
+        response_format: str | None = None,
+    ) -> Page[SolarAltitude]:
+        return await self.solar_altitude.location(
+            locdate=locdate,
+            longitude=longitude,
+            latitude=latitude,
+            dn_yn=dn_yn,
+            response_format=response_format,
+        )
 
     async def moon_phase(
         self,
@@ -368,12 +561,16 @@ class KasiClient:
                 rows, operation, service_name=service_name, mode=self.schema_drift
             )
         parsed = _parse_rows(rows, parser, operation, service_name=service_name)
-        public_params = public_request_params(params=params, response_format=fmt)
+        public_params = public_request_params(
+            params=params,
+            response_format=fmt,
+            extra_sensitive_keys=(self.service_key_param,),
+        )
         return Page(
             items=parsed,
-            page_no=to_int_or_none(params.get("pageNo")) or to_int_or_none(body.get("pageNo")),
+            page_no=to_int_or_none(body.get("pageNo")) or to_int_or_none(params.get("pageNo")),
             num_of_rows=(
-                to_int_or_none(params.get("numOfRows")) or to_int_or_none(body.get("numOfRows"))
+                to_int_or_none(body.get("numOfRows")) or to_int_or_none(params.get("numOfRows"))
             ),
             total_count=total_count_or_none(body.get("totalCount")),
             raw=body,
@@ -474,16 +671,17 @@ class KasiClient:
     ) -> AsyncIterator[Page[T]]:
         """응답 pagination metadata를 사용해 Page 반환 메서드를 순회합니다."""
 
+        _page_params(page_no=page_no, num_of_rows=num_of_rows)
         next_page = page_no
         yielded_pages = 0
         yielded_items = 0
         while True:
-            page = (await fetch_page(
+            page = await fetch_page(
                 *args,
                 page_no=next_page,
                 num_of_rows=num_of_rows,
                 **kwargs,
-            ))
+            )
             if not page.items:
                 break
             yield page
@@ -492,6 +690,10 @@ class KasiClient:
             if max_pages is not None and yielded_pages >= max_pages:
                 break
             if max_items is not None and yielded_items >= max_items:
+                break
+            if page.total_count is not None and not page.has_next_page:
+                break
+            if page.page_no is not None and page.page_no != next_page:
                 break
             next_page += 1
 
@@ -510,11 +712,41 @@ class KasiClient:
 class SpecialDaysNamespace:
     _client: KasiClient
 
-    async def anniversaries(self, **kwargs: Any) -> Page[SpecialDay]:
-        return await self._special_day("getAnniversaryInfo", **kwargs)
+    async def anniversaries(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self._special_day(
+            "getAnniversaryInfo",
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def holidays(self, **kwargs: Any) -> Page[SpecialDay]:
-        return await self._special_day("getRestDeInfo", **kwargs)
+    async def holidays(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self._special_day(
+            "getRestDeInfo",
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
     async def holiday_month(
         self,
@@ -603,14 +835,59 @@ class SpecialDaysNamespace:
             )
         return tuple(holidays)
 
-    async def national_holidays(self, **kwargs: Any) -> Page[SpecialDay]:
-        return await self._special_day("getHoliDeInfo", **kwargs)
+    async def national_holidays(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self._special_day(
+            "getHoliDeInfo",
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def solar_terms_24(self, **kwargs: Any) -> Page[SpecialDay]:
-        return await self._special_day("get24DivisionsInfo", **kwargs)
+    async def solar_terms_24(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self._special_day(
+            "get24DivisionsInfo",
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
-    async def sundry_days(self, **kwargs: Any) -> Page[SpecialDay]:
-        return await self._special_day("getSundryDayInfo", **kwargs)
+    async def sundry_days(
+        self,
+        *,
+        sol_year: str | int,
+        sol_month: str | int | None = None,
+        page_no: int | None = 1,
+        num_of_rows: int | None = 10,
+        response_format: str | None = None,
+    ) -> Page[SpecialDay]:
+        return await self._special_day(
+            "getSundryDayInfo",
+            sol_year=sol_year,
+            sol_month=sol_month,
+            page_no=page_no,
+            num_of_rows=num_of_rows,
+            response_format=response_format,
+        )
 
     async def _special_day(
         self,
@@ -876,9 +1153,9 @@ def _parse_dotenv_line(line: str) -> tuple[str, str] | None:
 
 
 def _page_params(*, page_no: int | None, num_of_rows: int | None) -> dict[str, int]:
-    if page_no is not None and page_no < 1:
+    if isinstance(page_no, bool) or (page_no is not None and page_no < 1):
         raise ValueError("page_no must be >= 1")
-    if num_of_rows is not None and num_of_rows < 1:
+    if isinstance(num_of_rows, bool) or (num_of_rows is not None and num_of_rows < 1):
         raise ValueError("num_of_rows must be >= 1")
     params: dict[str, int] = {}
     if page_no is not None:

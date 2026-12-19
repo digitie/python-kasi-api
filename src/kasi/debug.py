@@ -15,10 +15,15 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel
 
+from ._http import _redact_secret
 from .catalog import get_api_catalog_entry
 from .exceptions import KasiError
 from .models import Page
 from .processor import process_function_result
+
+_SECRET_QUERY_RE = re.compile(
+    r"(?i)\b(servicekey|service_key|apikey|api_key|access_token|accesstoken|refresh_token|refreshtoken)=([^&\s'\"<>]+)"
+)
 
 SENSITIVE_KEYS = {
     "authorization",
@@ -87,6 +92,9 @@ async def build_debug_run(
     if catalog:
         trace.append(f"데이터셋: {catalog['dataset_name']}")
         trace.append(f"서비스키 신청: {catalog['service_key_url']}")
+    secret = getattr(client, "service_key", None)
+    if not isinstance(secret, str):
+        secret = None
     if function_name not in available_function_names():
         return _error_run(
             function_name=function_name,
@@ -94,6 +102,7 @@ async def build_debug_run(
             trace=trace,
             error=ValueError(f"unsupported debug function: {function_name}"),
             catalog=catalog,
+            secret=secret,
         )
 
     target = getattr(client, function_name, None)
@@ -104,6 +113,7 @@ async def build_debug_run(
             trace=trace,
             error=ValueError(f"unknown debug function: {function_name}"),
             catalog=catalog,
+            secret=secret,
         )
 
     try:
@@ -117,6 +127,7 @@ async def build_debug_run(
             trace=trace,
             error=exc,
             catalog=catalog,
+            secret=secret,
         )
 
     trace.append("API 호출과 파싱 완료")
@@ -268,6 +279,7 @@ def _error_run(
     trace: list[str],
     error: Exception,
     catalog: dict[str, Any] | None,
+    secret: str | None = None,
 ) -> DebugRun:
     return DebugRun(
         function=function_name,
@@ -277,12 +289,12 @@ def _error_run(
         parsed=None,
         processed=None,
         trace=trace,
-        error=_error_data(error),
+        error=_error_data(error, secret=secret),
         catalog=catalog,
     )
 
 
-def build_error(error: Exception) -> dict[str, Any]:
+def build_error(error: Exception, *, secret: str | None = None) -> dict[str, Any]:
     """예외를 디버그 UI/fixture가 쓰는 구조화 오류 dict로 변환합니다.
 
     ``KasiClient`` 생성이나 그 밖의 UI 쪽 호출에서 예외가 나는 경우에도, Streamlit 파일에서
@@ -291,16 +303,22 @@ def build_error(error: Exception) -> dict[str, Any]:
     """
 
     metadata = error.metadata if isinstance(error, KasiError) else {}
+    tb_text = "".join(_traceback.format_exception(type(error), error, error.__traceback__))
     return {
         "type": error.__class__.__name__,
-        "message": str(error),
-        "traceback": "".join(_traceback.format_exception(type(error), error, error.__traceback__)),
+        "message": _scrub_error_text(str(error), secret=secret),
+        "traceback": _scrub_error_text(tb_text, secret=secret),
         "metadata": redact_sensitive(metadata),
     }
 
 
-def _error_data(error: Exception) -> dict[str, Any]:
-    return build_error(error)
+def _scrub_error_text(text: str, *, secret: str | None = None) -> str:
+    scrubbed = _redact_secret(text, secret)
+    return _SECRET_QUERY_RE.sub(r"\1=[redacted]", scrubbed)
+
+
+def _error_data(error: Exception, *, secret: str | None = None) -> dict[str, Any]:
+    return build_error(error, secret=secret)
 
 
 def _catalog_data(function_name: str) -> dict[str, Any] | None:

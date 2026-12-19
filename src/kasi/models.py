@@ -217,15 +217,35 @@ class WeekInfo(KasiModel):
     def locdate(self) -> str | None:
         if not self.year or not self.month or not self.day:
             return None
+        if (
+            self.year.isascii()
+            and self.year.isdecimal()
+            and len(self.year) == 4
+            and self.month.isascii()
+            and self.month.isdecimal()
+            and self.day.isascii()
+            and self.day.isdecimal()
+            and 1 <= int(self.month) <= 12
+            and 1 <= int(self.day) <= 31
+        ):
+            return f"{self.year}{int(self.month):02d}{int(self.day):02d}"
         return f"{self.year}{self.month}{self.day}"
 
     @property
     def date(self) -> date | None:
-        locdate = self.locdate
-        if not locdate:
+        if not self.year or not self.month or not self.day:
+            return None
+        if not (
+            self.year.isascii()
+            and self.year.isdecimal()
+            and self.month.isascii()
+            and self.month.isdecimal()
+            and self.day.isascii()
+            and self.day.isdecimal()
+        ):
             return None
         try:
-            return date(int(locdate[:4]), int(locdate[4:6]), int(locdate[6:8]))
+            return date(int(self.year), int(self.month), int(self.day))
         except ValueError:
             return None
 
@@ -308,11 +328,11 @@ def lunar_solar_from_row(row: RawRecord) -> LunarSolarDate:
 def rise_set_from_row(row: RawRecord) -> RiseSet:
     return RiseSet(
         locdate=_text(row.get("locdate")),
-        location=_text(row.get("location") or row.get("locatiaon")),
+        location=_text(_first_non_empty(row, "location", "locatiaon")),
         longitude=_text(row.get("longitude")),
         latitude=_text(row.get("latitude")),
-        longitude_num=to_float_or_none(row.get("longitudeNum") or row.get("longitude_num")),
-        latitude_num=to_float_or_none(row.get("latitudeNum") or row.get("latitude_num")),
+        longitude_num=to_float_or_none(_first_non_empty(row, "longitudeNum", "longitude_num")),
+        latitude_num=to_float_or_none(_first_non_empty(row, "latitudeNum", "latitude_num")),
         sunrise=_text(row.get("sunrise")),
         suntransit=_text(row.get("suntransit")),
         sunset=_text(row.get("sunset")),
@@ -335,17 +355,17 @@ def solar_altitude_from_row(row: RawRecord) -> SolarAltitude:
         location=_text(row.get("location")),
         longitude=_text(row.get("longitude")),
         latitude=_text(row.get("latitude")),
-        longitude_num=to_float_or_none(row.get("longitude_num") or row.get("longitudeNum")),
-        latitude_num=to_float_or_none(row.get("latitude_num") or row.get("latitudeNum")),
-        azimuth_09=_text(row.get("azimuth_09") or row.get("azimuth09")),
-        altitude_09=_text(row.get("altitude_09") or row.get("altitude09")),
-        azimuth_12=_text(row.get("azimuth_12") or row.get("azimuth12")),
-        altitude_12=_text(row.get("altitude_12") or row.get("altitude12")),
-        azimuth_15=_text(row.get("azimuth_15") or row.get("azimuth15")),
-        altitude_15=_text(row.get("altitude_15") or row.get("altitude15")),
-        azimuth_18=_text(row.get("azimuth_18") or row.get("azimuth18")),
-        altitude_18=_text(row.get("altitude_18") or row.get("altitude18")),
-        altitude_meridian=_text(row.get("altitude_meridian") or row.get("altitudeMeridian")),
+        longitude_num=to_float_or_none(_first_non_empty(row, "longitude_num", "longitudeNum")),
+        latitude_num=to_float_or_none(_first_non_empty(row, "latitude_num", "latitudeNum")),
+        azimuth_09=_text(_first_non_empty(row, "azimuth_09", "azimuth09")),
+        altitude_09=_text(_first_non_empty(row, "altitude_09", "altitude09")),
+        azimuth_12=_text(_first_non_empty(row, "azimuth_12", "azimuth12")),
+        altitude_12=_text(_first_non_empty(row, "altitude_12", "altitude12")),
+        azimuth_15=_text(_first_non_empty(row, "azimuth_15", "azimuth15")),
+        altitude_15=_text(_first_non_empty(row, "altitude_15", "altitude15")),
+        azimuth_18=_text(_first_non_empty(row, "azimuth_18", "azimuth18")),
+        altitude_18=_text(_first_non_empty(row, "altitude_18", "altitude18")),
+        altitude_meridian=_text(_first_non_empty(row, "altitude_meridian", "altitudeMeridian")),
         raw=row,
     )
 
@@ -374,12 +394,20 @@ def astro_event_from_row(row: RawRecord) -> AstroEvent:
 
 def week_info_from_row(row: RawRecord) -> WeekInfo:
     return WeekInfo(
-        year=_text(row.get("yyyy") or row.get("year")),
-        month=_text(row.get("mm") or row.get("month")),
-        day=_text(row.get("dd") or row.get("day")),
+        year=_text(_first_non_empty(row, "yyyy", "year")),
+        month=_text(_first_non_empty(row, "mm", "month")),
+        day=_text(_first_non_empty(row, "dd", "day")),
         week=_text(row.get("week")),
         raw=row,
     )
+
+
+def _first_non_empty(row: RawRecord, *keys: str) -> Any:
+    for key in keys:
+        value = row.get(key)
+        if value is not None and (not isinstance(value, str) or value.strip() != ""):
+            return value
+    return None
 
 
 def _text(value: Any) -> str | None:
