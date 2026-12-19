@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import httpx
 
 from ._ratelimit import AsyncTokenBucket
@@ -14,6 +16,7 @@ async def send_after_token(
     *,
     stream: bool = False,
     follow_redirects: bool | None = None,
+    validate_redirect: Callable[[httpx.Request], None] | None = None,
 ) -> httpx.Response:
     """호출자가 첫 토큰을 확보한 요청을 전송하고 redirect마다 추가 과금한다.
 
@@ -35,6 +38,8 @@ async def send_after_token(
         try:
             if len(history) >= client.max_redirects:
                 raise httpx.TooManyRedirects("Exceeded maximum allowed redirects", request=request)
+            if validate_redirect is not None:
+                validate_redirect(next_request)
             await response.aread()
         finally:
             await response.aclose()

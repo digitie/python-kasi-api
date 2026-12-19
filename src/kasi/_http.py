@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-from collections.abc import Mapping
+import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Protocol, cast
 from urllib.parse import quote, urlsplit
 from xml.etree import ElementTree
@@ -29,6 +32,7 @@ DEFAULT_USER_AGENT = "python-kasi-api/0.1 (+https://github.com/digitie/python-ka
 TRANSIENT_STATUSES = {429, 500, 502, 503, 504}
 ALLOWED_BASE_URL_HOSTS = {"apis.data.go.kr"}
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+MAX_RETRY_AFTER_SECONDS = 60.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +71,27 @@ def _validate_base_url(base_url: str) -> str:
             f"base_url must be https://{next(iter(ALLOWED_BASE_URL_HOSTS))} (got {base_url!r})"
         )
     return normalized
+
+
+def _validate_path_segment(value: str, *, field: str) -> str:
+    segment = value.strip("/")
+    if (
+        not segment
+        or segment in {".", ".."}
+        or any(ch in segment for ch in ("/", "\\", "?", "#", "%"))
+        or any(ch.isspace() or ord(ch) < 32 for ch in segment)
+    ):
+        raise ValueError(f"{field} must be a single valid URL path segment (got {value!r})")
+    return segment
+
+
+def _validate_redirect_request(request: httpx.Request) -> None:
+    if request.url.scheme != "https" or request.url.host not in ALLOWED_BASE_URL_HOSTS:
+        raise KasiRequestError(
+            f"Refused unsafe redirect to {request.url.scheme}://{request.url.host}",
+            failure_kind="request",
+            retryable=False,
+        )
 
 
 def build_session(timeout: float = 10.0) -> SessionLike:
@@ -165,8 +190,8 @@ class KasiHttp:
 
         if self._closed:
             raise RuntimeError("KasiClient is closed")
-        service_path = service_name.strip("/")
-        operation_path = operation.strip("/")
+        service_path = _validate_path_segment(service_name, field="service_name")
+        operation_path = _validate_path_segment(operation, field="operation")
         endpoint = f"{service_path}/{operation_path}"
         url = f"{self.base_url}/{endpoint}"
         request_params = kasi_request_params(
@@ -199,14 +224,14 @@ class KasiHttp:
             service_key=self.service_key,
             params=public_params,
         )
-        payload = _parse_payload(
-            response,
-            service_name=service_path,
-            endpoint=operation_path,
-            service_key=self.service_key,
-            params=public_params,
-        )
         try:
+            payload = _parse_payload(
+                response,
+                service_name=service_path,
+                endpoint=operation_path,
+                service_key=self.service_key,
+                params=public_params,
+            )
             body = _extract_body(
                 payload,
                 service_name=service_path,
@@ -250,11 +275,27 @@ class KasiHttp:
                     request = self.session.build_request(
                         "GET", url, params=request_params, timeout=self.timeout
                     )
-                    response = await send_after_token(self.session, request, self._bucket)
-                else:
-                    response = await self.session.get(
-                        url, params=request_params, timeout=self.timeout
+                    streamed = await send_after_token(
+                        self.session,
+                        request,
+                        self._bucket,
+                        stream=True,
+                        validate_redirect=_validate_redirect_request,
                     )
+                    if int(streamed.status_code) in TRANSIENT_STATUSES and attempt < self.retries:
+                        delay = _retry_delay_seconds(streamed, attempt)
+                        await streamed.aclose()
+                        await asyncio.sleep(delay)
+                        continue
+                    return await _read_httpx_response_bounded(
+                        streamed,
+                        service_name=service_name,
+                        endpoint=endpoint,
+                        params=public_params,
+                    )
+                response = await self.session.get(
+                    url, params=request_params, timeout=self.timeout
+                )
             except httpx.TimeoutException:
                 if attempt < self.retries:
                     await asyncio.sleep(_backoff_seconds(attempt))
@@ -326,13 +367,14 @@ def public_request_params(
     *,
     params: Mapping[str, Any] | None = None,
     response_format: str | None = "json",
+    extra_sensitive_keys: Iterable[str] = (),
 ) -> dict[str, Any]:
     request_params: dict[str, Any] = {}
     if response_format:
         request_params["_type"] = response_format.lower()
     if params:
         request_params.update(dict(params))
-    return sanitize_request_params(request_params)
+    return sanitize_request_params(request_params, extra_sensitive_keys=extra_sensitive_keys)
 
 
 def _raise_for_status(
@@ -410,7 +452,7 @@ def _parse_payload(
                 failure_kind="parse",
                 retryable=False,
                 params=params,
-            ) from exc
+            ) from None
         if not isinstance(payload, Mapping):
             raise KasiParseError(
                 "KASI JSON root was not an object",
@@ -430,12 +472,13 @@ def _parse_payload(
             status_code=response.status_code,
             service_name=service_name,
             endpoint=endpoint,
+            service_key=service_key,
             params=params,
         )
 
     try:
         payload = response.json()
-    except ValueError as exc:
+    except ValueError:
         raise KasiParseError(
             f"KASI response was neither JSON nor XML: {_redact_secret(text[:200], service_key)}",
             status_code=response.status_code,
@@ -444,7 +487,7 @@ def _parse_payload(
             failure_kind="parse",
             retryable=False,
             params=params,
-        ) from exc
+        ) from None
     if not isinstance(payload, Mapping):
         raise KasiParseError(
             "KASI JSON root was not an object",
@@ -465,20 +508,21 @@ def _parse_xml_payload(
     status_code: int,
     service_name: str,
     endpoint: str,
+    service_key: str = "",
     params: dict[str, Any],
 ) -> Mapping[str, Any]:
     try:
         root = ElementTree.fromstring(text)
     except ElementTree.ParseError as exc:
         raise KasiParseError(
-            f"KASI XML response could not be parsed: {exc}",
+            f"KASI XML response could not be parsed: {_redact_secret(str(exc), service_key)}",
             status_code=status_code,
             service_name=service_name,
             endpoint=endpoint,
             failure_kind="parse",
             retryable=False,
             params=params,
-        ) from exc
+        ) from None
     tag = _local_name(root.tag)
     return {tag: _element_to_obj(root)}
 
@@ -507,15 +551,56 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _response_headers(response: ResponseLike) -> dict[str, str]:
+def _response_headers(response: ResponseLike | httpx.Response) -> dict[str, str]:
     headers = getattr(response, "headers", {})
     if not isinstance(headers, Mapping):
         return {}
     return {str(key): str(value) for key, value in headers.items()}
 
 
-def _check_response_size(
-    response: ResponseLike,
+async def _read_httpx_response_bounded(
+    response: httpx.Response,
+    *,
+    service_name: str,
+    endpoint: str,
+    params: dict[str, Any],
+) -> httpx.Response:
+    try:
+        _check_content_length(
+            response,
+            service_name=service_name,
+            endpoint=endpoint,
+            params=params,
+        )
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in response.aiter_bytes():
+            total += len(chunk)
+            if total > MAX_RESPONSE_BYTES:
+                raise KasiParseError(
+                    f"KASI response too large (>{MAX_RESPONSE_BYTES} bytes)",
+                    status_code=response.status_code,
+                    service_name=service_name,
+                    endpoint=endpoint,
+                    failure_kind="parse",
+                    retryable=False,
+                    params=params,
+                )
+            chunks.append(chunk)
+        buffered = httpx.Response(
+            status_code=response.status_code,
+            headers=response.headers,
+            content=b"".join(chunks),
+            request=response.request,
+        )
+        buffered.history = list(response.history)
+        return buffered
+    finally:
+        await response.aclose()
+
+
+def _check_content_length(
+    response: ResponseLike | httpx.Response,
     *,
     service_name: str,
     endpoint: str,
@@ -534,6 +619,36 @@ def _check_response_size(
     if length > MAX_RESPONSE_BYTES:
         raise KasiParseError(
             f"KASI response too large ({length} bytes)",
+            status_code=response.status_code,
+            service_name=service_name,
+            endpoint=endpoint,
+            failure_kind="parse",
+            retryable=False,
+            params=params,
+        )
+
+
+def _check_response_size(
+    response: ResponseLike,
+    *,
+    service_name: str,
+    endpoint: str,
+    params: dict[str, Any],
+) -> None:
+    _check_content_length(
+        response,
+        service_name=service_name,
+        endpoint=endpoint,
+        params=params,
+    )
+    raw_content = getattr(response, "content", None)
+    if isinstance(raw_content, (bytes, bytearray)):
+        actual_size = len(raw_content)
+    else:
+        actual_size = len(response.text.encode("utf-8"))
+    if actual_size > MAX_RESPONSE_BYTES:
+        raise KasiParseError(
+            f"KASI response too large ({actual_size} bytes)",
             status_code=response.status_code,
             service_name=service_name,
             endpoint=endpoint,
@@ -583,8 +698,10 @@ def _extract_body(
             params=params,
         )
 
-    code = str(header.get("resultCode", "")).strip()
-    message = str(header.get("resultMsg", "")).strip()
+    raw_code = header.get("resultCode")
+    code = "" if raw_code is None else str(raw_code).strip()
+    raw_message = header.get("resultMsg")
+    message = "" if raw_message is None else str(raw_message).strip()
     body = response.get("body", {})
     if not code:
         raise KasiParseError(
@@ -647,7 +764,8 @@ def _raise_openapi_service_error(
             response=data,
             params=params,
         )
-    code = str(header.get("returnReasonCode", "")).strip()
+    raw_code = header.get("returnReasonCode")
+    code = "" if raw_code is None else str(raw_code).strip()
     message = str(
         header.get("returnAuthMsg")
         or header.get("errMsg")
@@ -711,9 +829,18 @@ def _retry_after_seconds(response: ResponseLike) -> float | None:
     if value is None:
         return None
     try:
-        return max(0.0, float(value))
+        seconds = float(value)
     except (TypeError, ValueError):
+        try:
+            retry_at = parsedate_to_datetime(str(value).strip())
+        except (TypeError, ValueError):
+            return None
+        if retry_at.tzinfo is None:
+            retry_at = retry_at.replace(tzinfo=timezone.utc)
+        seconds = (retry_at - datetime.now(timezone.utc)).total_seconds()
+    if not math.isfinite(seconds):
         return None
+    return min(max(0.0, seconds), MAX_RETRY_AFTER_SECONDS)
 
 
 

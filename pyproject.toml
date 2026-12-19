@@ -38,7 +38,6 @@ debug-ui = [
 dev = [
   "pytest>=8",
   "pytest-cov>=6",
-  "responses>=0.25",
   "ruff>=0.5",
   "mypy>=1.10",
   "pytest-asyncio>=0.23",

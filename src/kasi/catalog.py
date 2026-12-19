@@ -401,9 +401,9 @@ _CATALOG = (
         response_model="Page[WeekInfo]",
         description="양력 연월 기준 일요일과 요일 정보를 조회합니다.",
         category="일요일",
-        supports_pagination=False,
+        supports_pagination=True,
         required_params=(_SOL_YEAR,),
-        optional_params=(_SOL_MONTH_OPTIONAL, _RESPONSE_FORMAT_PARAM),
+        optional_params=(_SOL_MONTH_OPTIONAL, *_PAGING_PARAMS, _RESPONSE_FORMAT_PARAM),
     ),
 )
 _CATALOG_BY_FUNCTION = {entry.function_name: entry for entry in _CATALOG}

@@ -94,6 +94,8 @@ def _seoul_timezone() -> tzinfo:
 
 
 def to_yyyymmdd(value: str | int | date | datetime, *, field: str = "date") -> str:
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be YYYYMMDD")
     if isinstance(value, datetime):
         if value.tzinfo is not None:
             value = value.astimezone(_seoul_timezone())
@@ -103,14 +105,20 @@ def to_yyyymmdd(value: str | int | date | datetime, *, field: str = "date") -> s
     text = str(value).strip()
     if len(text) == 10 and text[4] == "-" and text[7] == "-":
         text = text.replace("-", "")
-    if len(text) != 8 or not text.isdigit():
+    if len(text) != 8 or not text.isascii() or not text.isdecimal():
         raise ValueError(f"{field} must be YYYYMMDD")
+    try:
+        date(int(text[:4]), int(text[4:6]), int(text[6:8]))
+    except ValueError as exc:
+        raise ValueError(f"{field} must be a valid calendar date YYYYMMDD") from exc
     return text
 
 
 def to_year(value: str | int, *, field: str = "year") -> str:
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be a 4-digit year")
     text = str(value).strip()
-    if len(text) != 4 or not text.isdigit():
+    if len(text) != 4 or not text.isascii() or not text.isdecimal():
         raise ValueError(f"{field} must be a 4-digit year")
     return text
 
@@ -118,13 +126,15 @@ def to_year(value: str | int, *, field: str = "year") -> str:
 def to_month(value: str | int | None, *, field: str = "month") -> str | None:
     if value is None:
         return None
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be MM")
     if isinstance(value, int):
         text = f"{value:02d}"
     else:
         text = str(value).strip()
-        if len(text) == 1 and text.isdigit():
+        if len(text) == 1 and text.isascii() and text.isdecimal():
             text = f"0{text}"
-    if len(text) != 2 or not text.isdigit() or not 1 <= int(text) <= 12:
+    if len(text) != 2 or not text.isascii() or not text.isdecimal() or not 1 <= int(text) <= 12:
         raise ValueError(f"{field} must be MM")
     return text
 
@@ -132,13 +142,15 @@ def to_month(value: str | int | None, *, field: str = "month") -> str | None:
 def to_day(value: str | int | None, *, field: str = "day") -> str | None:
     if value is None:
         return None
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be DD")
     if isinstance(value, int):
         text = f"{value:02d}"
     else:
         text = str(value).strip()
-        if len(text) == 1 and text.isdigit():
+        if len(text) == 1 and text.isascii() and text.isdecimal():
             text = f"0{text}"
-    if len(text) != 2 or not text.isdigit() or not 1 <= int(text) <= 31:
+    if len(text) != 2 or not text.isascii() or not text.isdecimal() or not 1 <= int(text) <= 31:
         raise ValueError(f"{field} must be DD")
     return text
 
