@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from email.utils import format_datetime
 from typing import Any
 
@@ -123,7 +123,7 @@ def test_retry_after_seconds_caps_and_rejects_non_finite_and_parses_http_date() 
     inf_resp = FakeResponse(headers={"Retry-After": "inf"}, status_code=429)
     nan_resp = FakeResponse(headers={"Retry-After": "nan"}, status_code=429)
     huge_resp = FakeResponse(headers={"Retry-After": "86400"}, status_code=429)
-    future = datetime.now(timezone.utc) + timedelta(seconds=120)
+    future = datetime.now(UTC) + timedelta(seconds=120)
     date_resp = FakeResponse(headers={"Retry-After": format_datetime(future)}, status_code=429)
 
     assert _retry_after_seconds(inf_resp) is None

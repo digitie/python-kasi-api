@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 from ._convert import (
     dn_yn_value,
@@ -69,7 +69,6 @@ LUN_PHASE_SERVICE = "LunPhInfoService"
 ASTRO_EVENT_SERVICE = "AstroEventInfoService"
 WEEK_INFO_SERVICE = "SolcWeekInfoService_v2"
 
-T = TypeVar("T")
 
 
 @dataclass(frozen=True, slots=True)
@@ -537,7 +536,7 @@ class KasiClient:
             response_format=response_format,
         )
 
-    async def _get_page(
+    async def _get_page[T](
         self,
         service_name: str,
         operation: str,
@@ -659,7 +658,7 @@ class KasiClient:
         return (await self.debug("sundays", *args, **kwargs))
 
 
-    async def iter_pages(
+    async def iter_pages[T](
         self,
         fetch_page: Callable[..., Awaitable[Page[T]]],
         *args: Any,
@@ -1212,7 +1211,7 @@ def _extract_items(
     )
 
 
-def _parse_rows(
+def _parse_rows[T](
     rows: tuple[RawRecord, ...],
     parser: Callable[[RawRecord], T],
     operation: str,
