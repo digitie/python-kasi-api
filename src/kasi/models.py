@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from datetime import date, datetime, timezone
-from typing import Any, Generic, TypeVar
+from datetime import UTC, date, datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ._convert import to_bool_yn, to_float_or_none, to_int_or_none
 
 RawRecord = Mapping[str, Any]
-T = TypeVar("T")
 
 
 class KasiModel(BaseModel):
@@ -33,7 +32,7 @@ class KasiCallContext(KasiModel):
     collected_at: datetime | None = None
 
 
-class Page(KasiModel, Generic[T]):
+class Page[T](KasiModel):
     """정규화된 KASI 페이지."""
 
     items: tuple[T, ...]
@@ -251,7 +250,7 @@ class WeekInfo(KasiModel):
 
 
 def collected_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def special_day_from_row(row: RawRecord) -> SpecialDay:

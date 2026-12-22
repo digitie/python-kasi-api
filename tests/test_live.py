@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import os
 from collections.abc import Awaitable, Callable
-from typing import TypeVar
 
 import pytest
 
 from kasi import KasiAuthError, KasiClient
 
 LIVE_KEY_ENV_NAMES = ("DATA_GO_KR_SERVICE_KEY",)
-T = TypeVar("T")
 
 
 def _live_client() -> KasiClient:
@@ -22,7 +20,7 @@ def _live_client() -> KasiClient:
         pytest.skip(f"{names} is not set in environment or local .env: {exc}")
 
 
-async def _call_or_skip_unapproved(call: Callable[[], Awaitable[T]], *, label: str) -> T:
+async def _call_or_skip_unapproved[T](call: Callable[[], Awaitable[T]], *, label: str) -> T:
     try:
         return await call()
     except KasiAuthError as exc:

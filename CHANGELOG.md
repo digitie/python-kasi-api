@@ -18,6 +18,8 @@
 
 ## [Unreleased]
 
+- Python 기준을 3.12로 올렸다(`requires-python >=3.12`). 쓰는 앱이 모두 3.12다. CI도 3.12 하나로 돌린다. 공개 API와 해석 결과는 그대로다.
+
 ### Added
 
 - `KasiClient.holiday_month()`와 `Holiday` 모델. `getRestDeInfo` 한 달을 모든 페이지까지
